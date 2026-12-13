@@ -84,7 +84,7 @@ datasets/features/
 *.hdf5
 
 # ---- Embeddings & Vector Store ----
-vector_store/
+/vector_store/
 *.faiss
 *.index
 models/embeddings/*.csv

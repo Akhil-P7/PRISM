@@ -110,3 +110,10 @@ T18 resolves its scope; formatting and other commit hooks remain enabled.
 Direct Streamlit execution could not find the frontend package. frontend/app.py
 now inserts its resolved project root before importing frontend.styles.
 Verification: import ordering inspection and post-commit Streamlit health check.
+
+### T04: Track nested vector-store source
+
+The broad vector_store/ ignore hid the retrieval package and its artifacts from
+Git. Anchored the rule to /vector_store/ so only the root runtime directory is
+ignored. Verification: git check-ignore returns no match for search.py; startup
+health check passes. The newly visible package and artifacts are committed in T07.
