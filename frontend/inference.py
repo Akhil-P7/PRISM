@@ -1,12 +1,52 @@
 """Audio inference shared by the Streamlit page and tests, without UI side effects."""
 
 import io
+import os
 import shutil
 import subprocess
+import tempfile
 
 import numpy as np
 import torch
 import torch.nn.functional as functional
+
+
+def _decode_with_ffmpeg(
+    ffmpeg: str, audio_bytes: bytes, sample_rate: int
+) -> np.ndarray:
+    """Decode to mono float32 at sample_rate. Uses a temporary file, not a pipe,
+    because MP4/M4A containers need a seekable input."""
+    with tempfile.TemporaryDirectory() as scratch:
+        path = os.path.join(scratch, "upload.audio")
+        with open(path, "wb") as handle:
+            handle.write(audio_bytes)
+        try:
+            decoded = subprocess.run(
+                [
+                    ffmpeg,
+                    "-v",
+                    "error",
+                    "-i",
+                    path,
+                    "-f",
+                    "f32le",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    str(sample_rate),
+                    "pipe:1",
+                ],
+                capture_output=True,
+                timeout=60,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError(
+                "Could not decode this audio file (ffmpeg timed out)"
+            ) from exc
+    if decoded.returncode != 0 or not decoded.stdout:
+        reason = decoded.stderr.decode(errors="ignore").strip()[:200]
+        raise ValueError(f"Could not decode this audio file: {reason or 'no audio'}")
+    return np.frombuffer(decoded.stdout, dtype="<f4").copy()
 
 
 def audio_to_mel(audio_bytes: bytes, sample_rate: int = 16000) -> tuple:
@@ -28,30 +68,7 @@ def audio_to_mel(audio_bytes: bytes, sample_rate: int = 16000) -> tuple:
                 raise ValueError(
                     "Audio decoder unavailable: install ffmpeg for this format"
                 ) from None
-            try:
-                decoded = subprocess.run(
-                    [
-                        ffmpeg,
-                        "-v",
-                        "error",
-                        "-i",
-                        "pipe:0",
-                        "-f",
-                        "f32le",
-                        "-ac",
-                        "1",
-                        "-ar",
-                        str(sample_rate),
-                        "pipe:1",
-                    ],
-                    input=audio_bytes,
-                    capture_output=True,
-                    check=True,
-                    timeout=30,
-                )
-            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-                raise ValueError("Could not decode this audio file") from exc
-            waveform = np.frombuffer(decoded.stdout, dtype="<f4").copy()
+            waveform = _decode_with_ffmpeg(ffmpeg, audio_bytes, sample_rate)
             sr = sample_rate
 
     if waveform.size == 0 or not np.isfinite(waveform).all():

@@ -1,6 +1,8 @@
 """Regression checks for train/serve embedding alignment."""
 
 import io
+import shutil
+import subprocess
 
 import numpy as np
 import pytest
@@ -118,3 +120,60 @@ def test_empty_audio_is_rejected():
     sf.write(buffer, np.empty(0), 16000, format="WAV")
     with pytest.raises(ValueError, match="nonempty"):
         audio_to_mel(buffer.getvalue())
+
+
+def _encode_with_ffmpeg(tmp_path, suffix, codec_args):
+    """Encode a 2 s 440 Hz tone with ffmpeg into a format soundfile cannot read."""
+    wav = tmp_path / "tone.wav"
+    t = np.linspace(0, 2, 32000, endpoint=False)
+    sf.write(wav, (0.3 * np.sin(2 * np.pi * 440 * t)).astype(np.float32), 16000)
+    out = tmp_path / f"tone{suffix}"
+    subprocess.run(
+        [
+            shutil.which("ffmpeg") or "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            str(wav),
+            *codec_args,
+            str(out),
+        ],
+        check=True,
+    )
+    return out.read_bytes()
+
+
+needs_ffmpeg = pytest.mark.skipif(
+    shutil.which("ffmpeg") is None, reason="ffmpeg not installed"
+)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(
+    "suffix,codec_args",
+    [(".webm", ["-c:a", "libopus"]), (".m4a", ["-c:a", "aac"])],
+)
+def test_ffmpeg_fallback_decodes_browser_formats(tmp_path, suffix, codec_args):
+    data = _encode_with_ffmpeg(tmp_path, suffix, codec_args)
+    with pytest.raises(RuntimeError):  # soundfile alone cannot read it
+        sf.read(io.BytesIO(data))
+    mel, waveform, sr = audio_to_mel(data)
+    assert sr == 16000
+    assert waveform.dtype == np.float32 and waveform.ndim == 1
+    assert abs(waveform.size - 32000) < 1600  # ~2 s, codec padding allowed
+    assert mel.shape[0] == 128 and np.isfinite(mel).all()
+
+
+@needs_ffmpeg
+def test_missing_ffmpeg_gives_clear_error(tmp_path, monkeypatch):
+    data = _encode_with_ffmpeg(tmp_path, ".webm", ["-c:a", "libopus"])
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    with pytest.raises(ValueError, match="ffmpeg"):
+        audio_to_mel(data)
+
+
+@needs_ffmpeg
+def test_undecodable_bytes_report_reason():
+    with pytest.raises(ValueError, match="Could not decode this audio file"):
+        audio_to_mel(b"this is not audio" * 100)

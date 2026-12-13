@@ -189,8 +189,10 @@ spec's grep now exits with no match.
 
 The package existed only in this laptop's ignored working tree. Added its existing
 Python source and initializer, the TurboVec index, and metadata CSV to Git. The
-CSV is LFS-tracked alongside the existing .tq rule. Only lint/format corrections
-were needed in the recovered source; it was not reconstructed.
+CSV is LFS-tracked alongside the existing .tq rule. The source was not rewritten,
+but the pre-commit formatters (black/isort/ruff --fix) changed search.py and
+index_builder.py before the commit, and the pre-edit originals were not kept, so
+those exact formatting edits are not recorded.
 Verification: backend import, retrieval tests, git lfs ls-files, and app health.
 
 ### T08: Real retrieval with evidence provenance
@@ -232,6 +234,15 @@ decode from a buffer. Empty/nonfinite audio is rejected clearly. Playback uses
 the upload's MIME type. Files: frontend/inference.py, pages/insights.py and audio
 unit tests. Verification: generated WAV and OGG both classify successfully;
 forced soundfile failure exercises the fallback. Full report checks follow in T17.
+
+Review follow-up: the librosa in-memory fallback uses the same libsndfile as
+soundfile, so in practice only the ffmpeg fallback adds formats, and it had no
+test. It also read from a pipe, which cannot decode MP4/M4A (those need seeking),
+and when ffmpeg produced no samples the user saw an unrelated "nonempty samples"
+message. ffmpeg now reads a temporary file (deleted afterwards) and its own error
+is passed on. New tests encode WebM/Opus and M4A/AAC with ffmpeg, confirm
+soundfile alone cannot read them, and check that a 16 kHz mono waveform comes out.
+They also cover a missing ffmpeg and bytes that are not audio.
 
 ### T11: One imbalance correction at a time ? code fixed, retrain pending
 
