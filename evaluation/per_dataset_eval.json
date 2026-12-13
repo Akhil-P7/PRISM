@@ -1,0 +1,234 @@
+{
+  "task": "T15 per-dataset shortcut evaluation",
+  "checkpoint": "models/checkpoints/cough_detector_finetuned.pt",
+  "checkpoint_epoch": 3,
+  "seed": 42,
+  "threshold": 0.5,
+  "device": "cpu",
+  "batch_size": 128,
+  "num_workers": 0,
+  "data": "clean test mels: create_finetune_loaders(augment_splits=()), per-sample z-score (Normalize), no FastMicAugment, no SpecAugment",
+  "split": {
+    "code": "models.cough_detector.finetune_dataset.create_finetune_loaders -> split_by_subject (train 0.7 / val 0.15 / test 0.15 by subject_id, silent rows dropped, seed 42)",
+    "manifest_variant": "reconstructed",
+    "test_segments": 19733,
+    "test_subjects": 5364,
+    "test_segments_per_dataset": {
+      "COUGHVID": 17571,
+      "ICBHI": 1142,
+      "Coswara": 1020
+    },
+    "reconstruction": {
+      "manifest_rows": 131470,
+      "manifest_nonsilent_rows": 131470,
+      "index_rows": 131155,
+      "rows_remarked_silent": 315,
+      "remarked_rows_per_dataset": {
+        "Coswara": 315
+      },
+      "nonsilent_rows_after_reconstruction": 131155,
+      "nonsilent_order_matches_index": true,
+      "subjects_in_manifest_nonsilent_rows": 35767,
+      "subjects_after_reconstruction": 35752,
+      "subjects_only_in_remarked_rows": 15,
+      "mel_std_db": {
+        "statistic": "std over all values of each segment's log-mel array (dB), summarised over segments",
+        "compared_datasets": [
+          "Coswara"
+        ],
+        "remarked_rows": {
+          "n": 315,
+          "median": 2.092,
+          "mean": 5.301,
+          "min": 0.0,
+          "max": 19.821
+        },
+        "indexed_rows_same_datasets": {
+          "n": 6288,
+          "median": 19.356,
+          "mean": 18.916,
+          "min": 4.692,
+          "max": 29.206
+        }
+      }
+    },
+    "drift_vs_current_manifest": {
+      "test_segments_reconstructed": 19733,
+      "test_segments_current_manifest": 20163,
+      "test_subjects_reconstructed": 5364,
+      "test_subjects_current_manifest": 5366,
+      "test_subjects_in_common": 1713,
+      "current_manifest_test_segments_from_training_subjects": 6808
+    },
+    "caveat": "datasets/features/manifest.csv (modified 2026-06-25) is newer than cough_detector_finetuned.pt (2026-06-23) and marks every row non-silent. The reconstructed split drops the rows missing from the TurboVec index (built 2026-06-19); it equals the training split only if the Colab features zip held that same non-silent row set and order. The consistency check below is the evidence for or against that."
+  },
+  "sampling": {
+    "mode": "full_test_split",
+    "n": 19733
+  },
+  "predictions_file": {
+    "path": "evaluation/per_dataset_predictions.csv",
+    "rows": 19733,
+    "columns": [
+      "mel_path",
+      "subject_id",
+      "dataset",
+      "label",
+      "logit",
+      "prob"
+    ],
+    "recompute": "per_dataset_metrics(pd.read_csv(path, float_precision='round_trip')) reproduces per_dataset; prob = sigmoid(logit); threshold 0.5 (prob >= 0.5 is cough)"
+  },
+  "per_dataset": {
+    "COUGHVID": {
+      "n": 17571,
+      "n_cough": 11732,
+      "n_non_cough": 5839,
+      "share_cough": 0.6677,
+      "share_non_cough": 0.3323,
+      "accuracy": 0.723,
+      "precision": 0.9252,
+      "recall": 0.6366,
+      "specificity": 0.8966,
+      "f1": 0.7543,
+      "auc": 0.8491,
+      "predicted_cough_share": 0.4595,
+      "mean_prob": 0.5279,
+      "confusion_matrix": {
+        "tn": 5235,
+        "fp": 604,
+        "fn": 4263,
+        "tp": 7469
+      },
+      "undefined": {}
+    },
+    "Coswara": {
+      "n": 1020,
+      "n_cough": 1020,
+      "n_non_cough": 0,
+      "share_cough": 1.0,
+      "share_non_cough": 0.0,
+      "accuracy": 0.8588,
+      "precision": 1.0,
+      "recall": 0.8588,
+      "specificity": null,
+      "f1": 0.9241,
+      "auc": null,
+      "predicted_cough_share": 0.8588,
+      "mean_prob": 0.8417,
+      "confusion_matrix": {
+        "tn": 0,
+        "fp": 0,
+        "fn": 144,
+        "tp": 876
+      },
+      "undefined": {
+        "specificity": "no non-cough segments (all labels are cough)",
+        "auc": "only one class present (all cough)"
+      }
+    },
+    "ICBHI": {
+      "n": 1142,
+      "n_cough": 0,
+      "n_non_cough": 1142,
+      "share_cough": 0.0,
+      "share_non_cough": 1.0,
+      "accuracy": 1.0,
+      "precision": null,
+      "recall": null,
+      "specificity": 1.0,
+      "f1": null,
+      "auc": null,
+      "predicted_cough_share": 0.0,
+      "mean_prob": 0.0022,
+      "confusion_matrix": {
+        "tn": 1142,
+        "fp": 0,
+        "fn": 0,
+        "tp": 0
+      },
+      "undefined": {
+        "precision": "no segment predicted as cough",
+        "recall": "no cough segments (all labels are non-cough)",
+        "auc": "only one class present (all non-cough)"
+      }
+    },
+    "overall": {
+      "n": 19733,
+      "n_cough": 12752,
+      "n_non_cough": 6981,
+      "share_cough": 0.6462,
+      "share_non_cough": 0.3538,
+      "accuracy": 0.7461,
+      "precision": 0.9325,
+      "recall": 0.6544,
+      "specificity": 0.9135,
+      "f1": 0.7691,
+      "auc": 0.8801,
+      "predicted_cough_share": 0.4535,
+      "mean_prob": 0.5137,
+      "confusion_matrix": {
+        "tn": 6377,
+        "fp": 604,
+        "fn": 4407,
+        "tp": 8345
+      },
+      "undefined": {}
+    }
+  },
+  "dataset_prior_baseline": {
+    "train_cough_share_per_dataset": {
+      "COUGHVID": 0.6731,
+      "Coswara": 1.0,
+      "ICBHI": 0.0
+    },
+    "test_datasets_missing_from_train": [],
+    "score_for_missing_dataset": 0.5,
+    "auc": 0.6152,
+    "accuracy_at_0.5": 0.7041
+  },
+  "consistency_with_finetune_eval": {
+    "reference_file": "models/checkpoints/finetune_eval.json -> clean_test",
+    "reference": {
+      "loss": 0.48118,
+      "accuracy": 0.7461,
+      "auc": 0.8801,
+      "f1": 0.7691,
+      "precision": 0.9325,
+      "recall": 0.6544
+    },
+    "this_run": {
+      "loss": 0.48118,
+      "accuracy": 0.7461,
+      "auc": 0.8801,
+      "f1": 0.7691,
+      "precision": 0.9325,
+      "recall": 0.6544
+    },
+    "abs_diff": {
+      "loss": 0.0,
+      "accuracy": 0.0,
+      "auc": 0.0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+    }
+  },
+  "runtime": {
+    "total_seconds": 643.5,
+    "inference_seconds": 612.5,
+    "mel_std_seconds": 21.6,
+    "inference_batches": 155,
+    "mean_seconds_per_batch": 3.952,
+    "projected_full_minutes_from_first_batches": 7.0
+  },
+  "interpretation": [
+    "Overall metrics match finetune_eval.json clean_test to within 0.0 on every metric, which supports that the reconstructed split is the split the reported clean-test numbers were measured on.",
+    "COUGHVID is the only source with both classes in the test split (11732 cough / 5839 non-cough); its AUC (0.8491) measures cough vs non-cough discrimination without a change of source. Overall AUC is 0.8801.",
+    "Coswara: all 1020 test segments are cough, so accuracy (0.8588) equals recall; specificity and AUC are undefined. It says nothing about rejecting non-coughs.",
+    "ICBHI: all 1142 test segments are non-cough, so accuracy (1.0) equals specificity; recall and AUC are undefined. It says nothing about detecting coughs.",
+    "Coswara, ICBHI contain(s) a single label, so source dataset and label are confounded there: their accuracy cannot separate detecting coughs from recognising the recording source (e.g. stethoscope vs phone audio). The pooled overall metrics include these rows.",
+    "A score that uses only the source-dataset name (cough share per dataset in the train split) reaches test AUC 0.6152, so dataset identity alone does not reproduce the model's overall AUC; it does not rule out the model using source cues within its score.",
+    "COUGHVID labels come from COUGHVID's own cough_detected > 0.5 score, so COUGHVID metrics measure agreement with that automatic score, not with human-annotated coughs."
+  ]
+}
