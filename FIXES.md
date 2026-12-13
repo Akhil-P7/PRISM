@@ -154,6 +154,15 @@ head and exposes backbone_embedding for retrieval. fc_embed is unused here.
 Verification: test_app_inference captures the actual head input and compares it
 to normalized encode() at atol=1e-6; post-commit app health is checked.
 
+Review follow-up: that test used the single-spectrogram path, which the app never
+takes (the app always passes the waveform, so it scores every 3 s segment and
+keeps the most cough-like one). A new test feeds a multi-segment waveform and
+checks that the vector equals normalized `encode()` of the highest-probability
+segment, and that another segment would have given a different vector.
+The disease head is now consistent with its training. Retrieval is not yet: the
+TurboVec index was built from `cough_detector_best.pt`, but the app encodes
+queries with `cough_detector_finetuned.pt` (see T08 follow-up).
+
 ### T06: Traceable metrics and real status
 
 Removed fabricated counters and AUC. The home page reads segment metadata and
@@ -165,6 +174,16 @@ handled without trying to decode them. Files: frontend/resources.py, app.py,
 styles.py, pages/insights.py and retrieval/ratm_pipeline.py.
 Verification: forbidden-number search, resource status/metric JSON snapshot,
 and post-commit app startup. Browser/AppTest checks follow in T17.
+
+Review follow-up: the AUC tile said only "Clean test AUC" on a page that also
+advertises a 9-class disease model, so it could be read as disease accuracy. It is
+now labelled "Cough detector AUC (clean test)", and the caption says there is no
+held-out disease metric yet. If the index failed to load, the error was stored
+but never shown, and every report retried the load. The badge now shows
+"Not loaded: <reason>" and retrieval is switched off after one failure
+(tests/unit/test_resources.py). Removed stale, gitignored `frontend/__pycache__`
+bytecode from June that still contained the old placeholder strings, so the
+spec's grep now exits with no match.
 
 ### T07: Commit retrieval code and artifacts
 

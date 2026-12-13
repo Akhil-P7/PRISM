@@ -62,7 +62,10 @@ def load_ratm_pipeline():
         try:
             pipeline._get_retrieval_engine()._get_engine()
         except Exception as exc:
+            # Remember why, and stop retrying the failed load on every report;
+            # reports then label their examples as illustrative.
             pipeline.retrieval_load_error = str(exc)
+            pipeline._use_retrieval = False
     return pipeline
 
 
@@ -84,10 +87,16 @@ def resource_status() -> dict[str, tuple[bool, str]]:
     try:
         from backend.services.retrieval_service import is_index_loaded
 
+        error = load_ratm_pipeline().retrieval_load_error
         loaded = is_index_loaded()
-        statuses["TurboVec index"] = (loaded, "Loaded" if loaded else "Not loaded")
-    except ImportError:
-        statuses["TurboVec index"] = (False, "Retrieval module unavailable")
+        if loaded:
+            statuses["TurboVec index"] = (True, "Loaded")
+        elif error:
+            statuses["TurboVec index"] = (False, f"Not loaded: {error}")
+        else:
+            statuses["TurboVec index"] = (False, "Not loaded")
+    except Exception as exc:
+        statuses["TurboVec index"] = (False, f"Retrieval unavailable: {exc}")
     return statuses
 
 

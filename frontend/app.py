@@ -74,11 +74,14 @@ def main():
         st.metric("Synthetic trajectory classes", str(metrics["trajectory_classes"]))
     with col4:
         st.metric(
-            "Clean test AUC",
+            "Cough detector AUC (clean test)",
             f"{metrics['auc']:.4f}" if metrics["auc"] is not None else "Unavailable",
         )
     st.caption(
-        "Sources: embeddings_metadata.csv; ingestion adapters; trajectory class definitions; finetune_eval.json (clean_test)."
+        "Sources: embeddings_metadata.csv; ingestion adapters; trajectory class "
+        "definitions; finetune_eval.json (clean_test). The AUC is for binary "
+        "cough vs non-cough detection, not disease classification; there is no "
+        "held-out disease-classifier metric yet."
     )
 
     st.markdown(
