@@ -253,3 +253,26 @@ class TestRetrievalAPI:
             },
         )
         assert response.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Real index (skipped when the TurboVec files are absent or LFS pointers)
+# ---------------------------------------------------------------------------
+
+from tests._assets import INDEX, INDEX_METADATA, requires_files  # noqa: E402
+
+
+@requires_files(INDEX, INDEX_METADATA)
+def test_real_index_search_returns_valid_matches():
+    from backend.services.retrieval_service import get_engine
+
+    engine = get_engine()
+    assert engine.num_vectors == 131_155
+    query = np.random.default_rng(0).random(512).astype(np.float32)
+    query /= np.linalg.norm(query)
+    results = engine.search(query, k=5)
+    assert len(results) == 5
+    assert all(0 <= r.embedding_idx < engine.num_vectors for r in results)
+    scores = [r.similarity_score for r in results]
+    assert scores == sorted(scores, reverse=True)
+    assert all(r.subject_id for r in results)
