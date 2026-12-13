@@ -66,12 +66,17 @@ class FastMicAugment:
             noise_scale = np.std(result) / (10 ** (snr / 20) + 1e-8)
             result = result + noise * noise_scale
 
-        # 2. Gain jitter (scale spectrogram)
+        # 2. Gain jitter. KNOWN FLAW (documented, not fixed): a constant dB offset
+        #    is removed by the per-sample z-score applied afterwards, so this step
+        #    has no effect on the model input.
         if rng.random() < 0.6:
             gain_db = rng.uniform(-12, 6)
             result = result + gain_db
 
-        # 3. Bandpass filter (attenuate high/low freq bands)
+        # 3. Bandpass filter. KNOWN FLAW (documented, not fixed): mel values are
+        #    dB in [-80, 0], so multiplying by a 0.1-1.0 fade moves the edge bands
+        #    toward 0 dB (louder), not quieter. Attenuating would need
+        #    result + 20*log10(fade). Fixing it changes training, so needs a retrain.
         if rng.random() < 0.4:
             n_mels = result.shape[0]
             low_cut = rng.randint(5, 20)

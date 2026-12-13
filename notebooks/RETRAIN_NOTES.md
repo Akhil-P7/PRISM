@@ -87,11 +87,17 @@ learning rates, batch sizes, epoch limits and freeze schedule retain their defau
 ```python
 subprocess.run([sys.executable, '-m', 'evaluation.mic_robustness_eval',
     '--checkpoint', str(OUTPUT / 'cough_detector_finetuned.pt'),
+    '--baseline-checkpoint', str(OUTPUT / 'cough_detector_best.pt'),
     '--manifest', str(MANIFEST), '--features-dir', str(FEATURES),
-    '--output', str(ROOT / 'evaluation' / 'mic_robustness_eval.json')], check=True)
+    '--output', str(ROOT / 'evaluation' / 'mic_robustness_eval_retrained.json')],
+    check=True)
 ```
 
-The old `models/checkpoints/finetune_eval.json` mic_test entry is invalid as an
-augmented-test measurement; it used clean samples. It is preserved for audit.
-FastMicAugment is spectrogram-domain simulation, not proof of real microphone
+In the old `models/checkpoints/finetune_eval.json`, both `mic_test` and
+`original_on_mic`, and the notebook's "Improvement on mic audio", were measured
+on the clean test set and are invalid as mic-robustness evidence. The file is
+kept for audit. FastMicAugment is spectrogram-domain simulation with known flaws
+(listed in evaluation/mic_robustness_eval.py), not proof of real microphone
 robustness. Test samples use deterministic per-index seeds and no SpecAugment.
+This evaluation needs no retraining: the same command with default checkpoints
+measures the current models (see evaluation/mic_robustness_eval.json if run).

@@ -335,3 +335,23 @@ samples. Added evaluation/mic_robustness_eval.py to write fresh results separate
 Verification: tiny real NPY fixtures differ between clean/augmented test datasets,
 repeat exactly, retain labels, and never use test-time SpecAugment. Old JSON is
 untouched. Run Colab cell 4 for replacement metrics; evaluation pending.
+
+Review follow-up:
+- **Not only mic_test is invalid.** `original_on_mic` (AUC 0.8732) in
+  finetune_eval.json came from the same unaugmented loader. So the notebook's
+  "original vs fine-tuned on mic audio, Improvement" was clean versus clean.
+  Treat all three as invalid. The eval script now also evaluates the base
+  checkpoint on the same loaders, so that comparison can be redone properly.
+- **The notebook still reproduced the bug.** The notebook that produced those
+  numbers called the loader without `augment_splits`, and would have overwritten
+  finetune_eval.json again with the same mistake. Its eval cell now requests the
+  augmented test split, writes to evaluation/finetune_eval_rerun.json instead,
+  and a markdown cell explains the correction.
+- **The mic simulation itself is flawed (documented, not fixed, by the student's
+  decision).** Mel values are in dB (-80..0), so the "bandpass" step, which
+  multiplies by 0.1-1.0, makes the edge bands louder instead of quieter. The
+  "gain" step adds a constant that the per-sample z-score then removes. From the
+  step probabilities in the code, about 6.3% of mic-test samples (0.3×0.6×0.5×0.7)
+  get no effective change. These flaws are commented in FastMicAugment and stated
+  in the eval output's `limitation` field. Fixing them would change training
+  augmentation, which would need a retrain.
