@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -109,6 +110,7 @@ class PatientMemory:
     trajectory: TrajectoryResult
     similar_cases: list[SimilarCaseRef]
     alerts: list[Alert]
+    evidence_source: Literal["turbovec", "illustrative", "none"] = "none"
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -307,6 +309,7 @@ def build_patient_memory(
     trajectory_result: TrajectoryResult,
     similar_cases: list[SimilarCaseRef] | None = None,
     subject_id: str = "unknown",
+    evidence_source: Literal["turbovec", "illustrative", "none"] = "none",
 ) -> PatientMemory:
     """
     Construct a complete PatientMemory from all data sources.
@@ -331,4 +334,5 @@ def build_patient_memory(
         trajectory=trajectory_result,
         similar_cases=similar_cases or [],
         alerts=alerts,
+        evidence_source=evidence_source,
     )

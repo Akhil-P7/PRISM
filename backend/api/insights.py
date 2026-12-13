@@ -10,6 +10,8 @@ Routes:
 
 from __future__ import annotations
 
+from dataclasses import asdict
+
 from fastapi import APIRouter, HTTPException
 from loguru import logger
 
@@ -18,6 +20,7 @@ from backend.schemas.insights import (
     InsightRequest,
     InsightResponse,
     ObservationItem,
+    SimilarCaseItem,
 )
 from backend.services import insight_service
 
@@ -43,7 +46,11 @@ def _insight_to_response(insight) -> InsightResponse:
             )
             for obs in insight.observations
         ],
-        similar_cases=[],  # populated below if available
+        similar_cases=[
+            SimilarCaseItem(**asdict(case)) for case in insight.similar_cases
+        ],
+        evidence_source=insight.evidence_source,
+        evidence_note=insight.evidence_note,
         alerts=[],  # populated below if available
         templates_used=insight.templates_used,
         generation_method=insight.generation_method,

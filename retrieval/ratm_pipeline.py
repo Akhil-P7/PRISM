@@ -27,7 +27,7 @@ Usage::
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from models.temporal_transformer.model import TemporalTransformer
@@ -75,6 +75,7 @@ class RATMPipeline:
         self._device: torch.device | None = None
         self._transformer: TemporalTransformer | None = None
         self._use_retrieval = use_retrieval
+        self.retrieval_load_error: str | None = None
 
         # Resolve checkpoint path
         if transformer_checkpoint is None:
@@ -223,17 +224,13 @@ class RATMPipeline:
             logger.info("Retrieval disabled — skipping similar case search.")
             return []
 
-        try:
-            engine = self._get_retrieval_engine()
-            cases = engine.retrieve_similar_cases(
-                query_embedding=patient_embedding,
-                predicted_trajectory=predicted_trajectory,
-                k=k,
-            )
-            return engine.to_similar_case_refs(cases)
-        except Exception as e:
-            logger.warning(f"Retrieval failed (non-fatal): {e}")
-            return []
+        engine = self._get_retrieval_engine()
+        cases = engine.retrieve_similar_cases(
+            query_embedding=patient_embedding,
+            predicted_trajectory=predicted_trajectory,
+            k=k,
+        )
+        return engine.to_similar_case_refs(cases)
 
     # ──────────────────────────────────────────────────────────────
     # Full pipeline
@@ -269,17 +266,29 @@ class RATMPipeline:
             f"(confidence={trajectory.confidence:.2%})"
         )
 
-        # Step 2: Retrieve similar cases
+        # Step 2: Preserve whether evidence is retrieved, illustrative, or absent.
         similar_cases: list[SimilarCaseRef] = []
-        if patient_embedding is not None and self._use_retrieval:
-            similar_cases = self.retrieve_cases(
-                patient_embedding=patient_embedding,
-                predicted_trajectory=trajectory.predicted_class,
-                k=k,
-            )
-            logger.info(f"  Retrieved {len(similar_cases)} similar cases")
-        else:
-            logger.info("  Retrieval skipped (no embedding or disabled)")
+        source: Literal["turbovec", "illustrative", "none"] = "none"
+        note = "No audio embedding supplied; no acoustic evidence."
+        if patient_embedding is not None:
+            if self._use_retrieval:
+                try:
+                    similar_cases = self.retrieve_cases(
+                        patient_embedding, trajectory.predicted_class, k
+                    )
+                    source = "turbovec"
+                    note = "Acoustic matches from the index; similarity is not a diagnosis."
+                    if not similar_cases:
+                        note = "Index queried successfully; no cases met the similarity threshold."
+                except Exception as exc:
+                    logger.warning(f"Retrieval unavailable: {exc}")
+                    source = "illustrative"
+                    note = "Retrieval failed; examples are illustrative, not matched to this audio."
+            else:
+                source = "illustrative"
+                note = "Index unavailable; examples are illustrative, not matched to this audio."
+            if source == "illustrative":
+                similar_cases = illustrative_cases()
 
         # Step 3: Build patient memory
         memory = build_patient_memory(
@@ -287,11 +296,13 @@ class RATMPipeline:
             trajectory_result=trajectory,
             similar_cases=similar_cases,
             subject_id=subject_id,
+            evidence_source=source,
         )
         logger.info(f"  Memory built: {len(memory.alerts)} alerts detected")
 
         # Step 4: Generate insight
         insight = generate_insight(memory)
+        insight.evidence_note = note
         logger.info(
             f"  Insight generated: severity={insight.overall_severity}, "
             f"{len(insight.observations)} observations, "
@@ -323,42 +334,39 @@ class RATMPipeline:
         Returns:
             ClinicalInsight for the demo patient.
         """
-        from models.temporal_transformer.generate_temporal_data import _GENERATORS
-
-        logger.info(
-            f"Generating demo insight: class={TRAJECTORY_NAMES[trajectory_class]}, "
-            f"subject={subject_id}"
-        )
-
-        # Generate one synthetic patient
-        rng = np.random.default_rng(42)
-        generator_fn = _GENERATORS[trajectory_class]
-        features = generator_fn(rng)  # (30, 5)
-
-        # Build DataFrame
-        from models.temporal_transformer.dataset import FEATURE_COLUMNS
-
-        stats_df = pd.DataFrame(features, columns=FEATURE_COLUMNS)
-
-        # Create some synthetic similar cases for demo purposes
-        demo_cases = [
-            SimilarCaseRef(
-                subject_id=f"hist_{i:03d}",
-                similarity_score=round(0.95 - i * 0.05, 2),
-                cough_ratio=round(0.7 + np.random.default_rng(i).uniform(-0.2, 0.2), 2),
-                num_segments=int(np.random.default_rng(i).integers(5, 20)),
-            )
-            for i in range(3)
-        ]
-
-        # Run pipeline without retrieval (use demo cases directly)
+        stats_df = generate_simulated_stats(trajectory_class, subject_id)
         trajectory = self.predict_trajectory(stats_df)
-
         memory = build_patient_memory(
             stats_df=stats_df,
             trajectory_result=trajectory,
-            similar_cases=demo_cases,
+            similar_cases=illustrative_cases(),
             subject_id=subject_id,
+            evidence_source="illustrative",
         )
+        insight = generate_insight(memory)
+        insight.evidence_note = (
+            "Demo Mode uses illustrative examples, never retrieved cases."
+        )
+        return insight
 
-        return generate_insight(memory)
+
+def generate_simulated_stats(trajectory_class: int, subject_id: str) -> pd.DataFrame:
+    """Create synthetic 30-day context, independent of the uploaded audio."""
+    from models.temporal_transformer.dataset import FEATURE_COLUMNS
+    from models.temporal_transformer.generate_temporal_data import _GENERATORS
+
+    rng = np.random.default_rng(42)
+    return pd.DataFrame(_GENERATORS[trajectory_class](rng), columns=FEATURE_COLUMNS)
+
+
+def illustrative_cases() -> list[SimilarCaseRef]:
+    """Synthetic examples retained only with explicit illustrative provenance."""
+    return [
+        SimilarCaseRef(
+            subject_id=f"illustrative_{i:03d}",
+            similarity_score=round(0.95 - i * 0.05, 2),
+            cough_ratio=round(0.7 + np.random.default_rng(i).uniform(-0.2, 0.2), 2),
+            num_segments=int(np.random.default_rng(i).integers(5, 20)),
+        )
+        for i in range(3)
+    ]

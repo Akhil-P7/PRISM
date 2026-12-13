@@ -6,6 +6,8 @@ Pydantic models for the clinical insight generation endpoints.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 # ──────────────────────────────────────────────────────────────────
@@ -102,6 +104,8 @@ class SimilarCaseItem(BaseModel):
 class InsightResponse(BaseModel):
     """Full clinical insight response."""
 
+    evidence_source: Literal["turbovec", "illustrative", "none"] = "none"
+    evidence_note: str = ""
     patient_id: str = Field(description="Patient subject ID.")
     generated_at: str = Field(description="ISO timestamp of generation.")
     trajectory_class: str = Field(description="Predicted trajectory class name.")

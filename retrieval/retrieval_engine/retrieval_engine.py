@@ -81,9 +81,6 @@ class RetrievalEngine:
         self.min_similarity = retrieval_cfg.get("min_similarity_score", 0.7)
         self.max_results = retrieval_cfg.get("max_results", 10)
 
-        # Trajectory boost factor — cases with matching trajectory get a score boost
-        self.trajectory_boost = 0.1
-
     @staticmethod
     def _load_config(config_path: str | Path) -> dict:
         """Load retrieval configuration."""
@@ -132,13 +129,7 @@ class RetrievalEngine:
         k = k or self.default_k
         min_sim = min_similarity if min_similarity is not None else self.min_similarity
 
-        try:
-            engine = self._get_engine()
-        except Exception as e:
-            logger.warning(
-                f"TurboVec engine unavailable: {e}. Returning empty results."
-            )
-            return []
+        engine = self._get_engine()
 
         # Step 1: Get patient-level matches from TurboVec
         # Fetch more than needed to allow for filtering
@@ -157,17 +148,9 @@ class RetrievalEngine:
             # Base relevance = best similarity score
             relevance = pm.best_similarity
 
-            # Trajectory boost (placeholder — in production, we'd look up the
-            # historical patient's trajectory from a database. For now, we
-            # use cough_ratio as a proxy: high cough_ratio patients are more
-            # likely to be "Increasing/Abnormal" trajectories)
+            # No trajectory inference from cough_ratio: the index has no
+            # longitudinal labels. Rank only by measured acoustic similarity.
             trajectory_match = False
-            if predicted_trajectory is not None and (
-                (predicted_trajectory in (2, 3) and pm.cough_ratio > 0.6)
-                or (predicted_trajectory in (0, 1) and pm.cough_ratio <= 0.6)
-            ):
-                trajectory_match = True
-                relevance += self.trajectory_boost
 
             results.append(
                 RetrievedCase(
@@ -197,7 +180,7 @@ class RetrievalEngine:
         return [
             SimilarCaseRef(
                 subject_id=c.subject_id,
-                similarity_score=c.relevance_score,
+                similarity_score=c.embedding_similarity,
                 cough_ratio=c.cough_ratio,
                 num_segments=c.num_matching_segments,
             )

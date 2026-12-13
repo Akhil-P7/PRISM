@@ -53,10 +53,17 @@ def load_disease_classifier():
 def load_ratm_pipeline():
     from retrieval.ratm_pipeline import RATMPipeline
 
-    return RATMPipeline(
+    pipeline = RATMPipeline(
         transformer_checkpoint=ROOT / "models/checkpoints/temporal_transformer_best.pt",
-        use_retrieval=False,
+        use_retrieval=usable_file(ROOT / "retrieval/vector_store/cough_embeddings.tq"),
     )
+
+    if pipeline._use_retrieval:
+        try:
+            pipeline._get_retrieval_engine()._get_engine()
+        except Exception as exc:
+            pipeline.retrieval_load_error = str(exc)
+    return pipeline
 
 
 def resource_status() -> dict[str, tuple[bool, str]]:

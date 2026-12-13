@@ -1,0 +1,231 @@
+{
+  "self_queries": [
+    {
+      "query_index": 0,
+      "own_segment_first": true,
+      "top_similarity_at_least_095": true,
+      "matches": [
+        {
+          "embedding_idx": 0,
+          "segment_id": 0,
+          "subject_id": "8f931faa-868d-4293-9c27-e2e77f9d6b2d",
+          "recording_id": "b1ce5e15-ee17-4105-ad63-4d28bced6624",
+          "is_cough": false,
+          "similarity_score": 1.00063157081604
+        },
+        {
+          "embedding_idx": 42585,
+          "segment_id": 42585,
+          "subject_id": "96486b45-96d7-4508-97b5-821f281318f0",
+          "recording_id": "0050b241-d895-4390-a3eb-a5e8f7a15311",
+          "is_cough": true,
+          "similarity_score": 0.9923118352890015
+        },
+        {
+          "embedding_idx": 76092,
+          "segment_id": 76092,
+          "subject_id": "1b9bb4c7-2ee5-434b-815d-684a25763889",
+          "recording_id": "257a2631-bdcc-4ed5-8cc2-a2b66cfb7cac",
+          "is_cough": false,
+          "similarity_score": 0.9892422556877136
+        },
+        {
+          "embedding_idx": 82391,
+          "segment_id": 82391,
+          "subject_id": "46c7b8cf-919a-4f5a-a49c-fed9a1cf84b1",
+          "recording_id": "0de9ae17-385d-47ee-b65d-1829449c2e8b",
+          "is_cough": false,
+          "similarity_score": 0.989122211933136
+        },
+        {
+          "embedding_idx": 23354,
+          "segment_id": 23354,
+          "subject_id": "ffa1dd0a-8274-463c-8332-d48aa78f7a1a",
+          "recording_id": "c42e7ea7-432d-4c2b-931e-0dabe92a9da9",
+          "is_cough": true,
+          "similarity_score": 0.9891120195388794
+        }
+      ]
+    },
+    {
+      "query_index": 5000,
+      "own_segment_first": false,
+      "top_similarity_at_least_095": true,
+      "matches": [
+        {
+          "embedding_idx": 27306,
+          "segment_id": 27306,
+          "subject_id": "c69266dd-1e9a-4cab-a17e-36c2cfc1dc2b",
+          "recording_id": "321440b7-e657-4c4c-b5e9-4a37b8ee4b10",
+          "is_cough": true,
+          "similarity_score": 1.0013008117675781
+        },
+        {
+          "embedding_idx": 11611,
+          "segment_id": 11611,
+          "subject_id": "ccbd8d78-00e6-4eb2-ae55-3f99cfc51a55",
+          "recording_id": "61a8618d-32c0-4339-9b3c-f9781e1d8c78",
+          "is_cough": true,
+          "similarity_score": 1.0011463165283203
+        },
+        {
+          "embedding_idx": 85231,
+          "segment_id": 85231,
+          "subject_id": "64ad4086-68f4-4921-94d0-ab9ffeedc69b",
+          "recording_id": "9c73c4a1-51ea-4c5c-959b-ce02e8e45660",
+          "is_cough": true,
+          "similarity_score": 1.000648856163025
+        },
+        {
+          "embedding_idx": 69350,
+          "segment_id": 69350,
+          "subject_id": "eaae3a8d-7d13-48d2-bc62-eb6dffd33ca8",
+          "recording_id": "ab252e88-4499-4165-a202-17bc9a212dca",
+          "is_cough": true,
+          "similarity_score": 1.0003451108932495
+        },
+        {
+          "embedding_idx": 43490,
+          "segment_id": 43490,
+          "subject_id": "89087d97-00e2-4ba4-8a23-b3522048c530",
+          "recording_id": "63f61d94-f19d-4791-bc15-6db626533f4e",
+          "is_cough": true,
+          "similarity_score": 1.000260353088379
+        }
+      ]
+    },
+    {
+      "query_index": 100000,
+      "own_segment_first": false,
+      "top_similarity_at_least_095": true,
+      "matches": [
+        {
+          "embedding_idx": 18,
+          "segment_id": 18,
+          "subject_id": "4ab6c9e1-e860-475c-86a6-636457e2dd75",
+          "recording_id": "f03f4f1c-4bae-4622-b265-c7b25653dbd7",
+          "is_cough": false,
+          "similarity_score": 0.9990382790565491
+        },
+        {
+          "embedding_idx": 20,
+          "segment_id": 20,
+          "subject_id": "4ab6c9e1-e860-475c-86a6-636457e2dd75",
+          "recording_id": "f03f4f1c-4bae-4622-b265-c7b25653dbd7",
+          "is_cough": false,
+          "similarity_score": 0.9990382790565491
+        },
+        {
+          "embedding_idx": 19,
+          "segment_id": 19,
+          "subject_id": "4ab6c9e1-e860-475c-86a6-636457e2dd75",
+          "recording_id": "f03f4f1c-4bae-4622-b265-c7b25653dbd7",
+          "is_cough": false,
+          "similarity_score": 0.9990382790565491
+        },
+        {
+          "embedding_idx": 21,
+          "segment_id": 21,
+          "subject_id": "4ab6c9e1-e860-475c-86a6-636457e2dd75",
+          "recording_id": "f03f4f1c-4bae-4622-b265-c7b25653dbd7",
+          "is_cough": false,
+          "similarity_score": 0.9990382790565491
+        },
+        {
+          "embedding_idx": 7,
+          "segment_id": 7,
+          "subject_id": "19b850a8-e248-4806-832b-53d50201bb77",
+          "recording_id": "5e595ac6-9d9a-40d2-9c34-2e8af905249a",
+          "is_cough": true,
+          "similarity_score": 0.9990382790565491
+        }
+      ]
+    }
+  ],
+  "audio_queries": [
+    {
+      "fixture": "tone",
+      "cough_probability": 0.01009457465261221,
+      "num_segments": 2,
+      "embedding_norm": 1.0000001192092896,
+      "evidence_source": "turbovec",
+      "cases": [
+        {
+          "subject_id": "3a89dc9f-90c9-4324-af30-5e93a47b35fa",
+          "similarity_score": 0.9927,
+          "cough_ratio": 0.0,
+          "num_segments": 12
+        },
+        {
+          "subject_id": "494f0214-9489-4139-a5d7-33c2971def80",
+          "similarity_score": 0.9926,
+          "cough_ratio": 0.0,
+          "num_segments": 3
+        },
+        {
+          "subject_id": "47f11bd5-4b19-46a7-826f-06971e5d0817",
+          "similarity_score": 0.9926,
+          "cough_ratio": 0.0,
+          "num_segments": 10
+        },
+        {
+          "subject_id": "2138d5c9-efbe-47c3-919a-16d6bca94de0",
+          "similarity_score": 0.9925,
+          "cough_ratio": 0.0,
+          "num_segments": 3
+        },
+        {
+          "subject_id": "3ee9099e-2ee7-44d6-8770-48e9a5dea212",
+          "similarity_score": 0.9925,
+          "cough_ratio": 0.0,
+          "num_segments": 1
+        }
+      ]
+    },
+    {
+      "fixture": "noise",
+      "cough_probability": 0.21098221838474274,
+      "num_segments": 2,
+      "embedding_norm": 1.0,
+      "evidence_source": "turbovec",
+      "cases": [
+        {
+          "subject_id": "8b60d2fe-6132-44bc-9da2-0f2e2d53d94b",
+          "similarity_score": 0.9764,
+          "cough_ratio": 0.0,
+          "num_segments": 1
+        },
+        {
+          "subject_id": "60a955e2-fa9e-44de-b9a2-46b9084396a9",
+          "similarity_score": 0.9764,
+          "cough_ratio": 1.0,
+          "num_segments": 1
+        },
+        {
+          "subject_id": "1b3d0025-6b48-40b3-b977-879ca54926ad",
+          "similarity_score": 0.9759,
+          "cough_ratio": 1.0,
+          "num_segments": 1
+        },
+        {
+          "subject_id": "ca8dd4f2-98f0-4059-b530-f424de1345f9",
+          "similarity_score": 0.9753,
+          "cough_ratio": 0.0,
+          "num_segments": 1
+        },
+        {
+          "subject_id": "61169f03-f8b5-4c2d-ad36-7e090aaded5c",
+          "similarity_score": 0.9748,
+          "cough_ratio": 0.0,
+          "num_segments": 1
+        }
+      ]
+    }
+  ],
+  "compression": {
+    "raw_vector_bytes": 268605440,
+    "index_bytes": 34104414,
+    "ratio": 7.875972887263215
+  },
+  "different_audio_case_lists": true
+}

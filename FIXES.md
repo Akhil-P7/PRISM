@@ -146,3 +146,14 @@ Python source and initializer, the TurboVec index, and metadata CSV to Git. The
 CSV is LFS-tracked alongside the existing .tq rule. Only lint/format corrections
 were needed in the recovered source; it was not reconstructed.
 Verification: backend import, retrieval tests, git lfs ls-files, and app health.
+
+### T08: Real retrieval with evidence provenance
+
+Uploaded/microphone audio calls generate_insight with normalized GAP features;
+only Demo Mode calls generate_demo_insight. Cached startup detects/loads the index.
+ClinicalInsight, API responses, memory/templates and report UI distinguish
+TurboVec matches, illustrative examples and no evidence. Real subject IDs and
+raw similarity scores are shown; empty successful searches stay real searches.
+Removed the unsupported cough-ratio trajectory boost. Failures explicitly use
+illustrative evidence. Verification: pipeline provenance tests and live indexed
+queries (JSON under evaluation/), plus post-commit health.

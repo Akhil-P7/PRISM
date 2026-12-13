@@ -8,7 +8,7 @@ no LLM dependency — the output is fully reproducible and local.
 Usage::
 
     from retrieval.insight_generator import generate_insight
-    from retrieval.memory_builder import PatientMemory
+    from retrieval.memory_builder import PatientMemory, SimilarCaseRef
 
     insight = generate_insight(memory)
     print(insight.summary)
@@ -18,11 +18,12 @@ Usage::
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Literal
 
 from retrieval.insight_generator.templates import ALL_TEMPLATES
-from retrieval.memory_builder.memory_builder import PatientMemory
+from retrieval.memory_builder.memory_builder import PatientMemory, SimilarCaseRef
 
 # ──────────────────────────────────────────────────────────────────
 # Output data classes
@@ -57,6 +58,9 @@ class ClinicalInsight:
     similar_cases_count: int
     alerts_count: int
     templates_used: list[str]
+    evidence_source: Literal["turbovec", "illustrative", "none"] = "none"
+    similar_cases: list[SimilarCaseRef] = field(default_factory=list)
+    evidence_note: str = ""
     generation_method: str = "template_v1"
     disease_probabilities: dict[str, float] | None = None
 
@@ -84,8 +88,10 @@ def _compute_overall_severity(
     """
     max_obs_severity = max(
         (SEVERITY_RANK.get(o.severity, 0) for o in observations),
-        default=0,
+        default=1,
     )
+
+    max_obs_severity = max(max_obs_severity, SEVERITY_RANK["low"])
 
     # Trajectory override
     if trajectory_class == 3 or trajectory_class == 2:  # Abnormal
@@ -189,4 +195,6 @@ def generate_insight(memory: PatientMemory) -> ClinicalInsight:
         similar_cases_count=len(memory.similar_cases),
         alerts_count=len(memory.alerts),
         templates_used=templates_used,
+        evidence_source=memory.evidence_source,
+        similar_cases=memory.similar_cases,
     )

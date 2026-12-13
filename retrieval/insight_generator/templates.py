@@ -152,6 +152,15 @@ def abnormal_observation(memory: PatientMemory) -> tuple[str, str, str] | None:
 def similar_cases_observation(memory: PatientMemory) -> tuple[str, str, str] | None:
     """Generate observation about retrieved similar cases."""
     cases = memory.similar_cases
+    if memory.evidence_source == "illustrative":
+        return (
+            "similar_cases",
+            "info",
+            "Illustrative examples only: these cases and scores are synthetic, "
+            "not retrieved matches or evidence about this patient's audio.",
+        )
+    if memory.evidence_source == "none":
+        return None
     if not cases:
         return None
 

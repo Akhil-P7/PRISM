@@ -255,8 +255,11 @@ def _process_audio(
         with st.spinner("Running RATM pipeline..."):
             try:
                 pipeline = load_ratm_pipeline()
-                insight = pipeline.generate_demo_insight(
-                    trajectory_class=traj_class,
+                from retrieval.ratm_pipeline import generate_simulated_stats
+
+                insight = pipeline.generate_insight(
+                    patient_stats=generate_simulated_stats(traj_class, patient_id),
+                    patient_embedding=result["backbone_embedding"],
                     subject_id=patient_id,
                 )
                 insight_dict = dataclasses.asdict(insight)
@@ -312,6 +315,23 @@ def _render_clinical_report(insight: dict, patient_name: str = ""):
     )
 
     # ── Key Metrics ──
+    st.markdown("#### Acoustic retrieval evidence")
+    st.write(f"Evidence source: **{insight['evidence_source']}**")
+    st.caption(insight.get("evidence_note", ""))
+    if insight["evidence_source"] == "turbovec":
+        st.dataframe(
+            [
+                {
+                    "Subject ID": case["subject_id"],
+                    "Acoustic similarity": case["similarity_score"],
+                }
+                for case in insight.get("similar_cases", [])
+            ],
+            hide_index=True,
+        )
+    elif insight["evidence_source"] == "illustrative":
+        st.warning("Illustrative examples only; no retrieved evidence for this audio.")
+
     col_t, col_c, col_s = st.columns(3)
     with col_t:
         st.metric("Trajectory", traj_name.upper())
