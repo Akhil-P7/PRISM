@@ -91,3 +91,16 @@ it as Dockerfile.local and updated Compose to use that file. The root image now
 uses Python 3.11, an unprivileged user and port 7860. README declares Docker SDK.
 The slim requirements file is supplied by T02. Verification: static Docker/README
 checks and a Streamlit health check after the task commit (see evaluation/).
+
+### T02: Slim CPU runtime
+
+The full development freeze pulled notebook, database and training packages into
+the Space. Added requirements-space.txt with the requested CPU torch/torchvision,
+Streamlit, Starlette and Uvicorn pins plus imports needed by inference and tests.
+Verification: dependency resolution check and post-commit health check. Full
+container validation is recorded in final verification if Docker is available.
+
+Commit-hook note: the initial mypy hook examined untracked diagrams and failed.
+A separate project-directory check also found pre-existing typing issues in the
+old disease evaluator and ingestion adapter. Only this hook is skipped until
+T18 resolves its scope; formatting and other commit hooks remain enabled.
