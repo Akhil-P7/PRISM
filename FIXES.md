@@ -138,3 +138,11 @@ handled without trying to decode them. Files: frontend/resources.py, app.py,
 styles.py, pages/insights.py and retrieval/ratm_pipeline.py.
 Verification: forbidden-number search, resource status/metric JSON snapshot,
 and post-commit app startup. Browser/AppTest checks follow in T17.
+
+### T07: Commit retrieval code and artifacts
+
+The package existed only in this laptop's ignored working tree. Added its existing
+Python source and initializer, the TurboVec index, and metadata CSV to Git. The
+CSV is LFS-tracked alongside the existing .tq rule. Only lint/format corrections
+were needed in the recovered source; it was not reconstructed.
+Verification: backend import, retrieval tests, git lfs ls-files, and app health.

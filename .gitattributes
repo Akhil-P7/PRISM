@@ -18,3 +18,4 @@ models/embeddings/embeddings_metadata.csv filter=lfs diff=lfs merge=lfs -text
 *.h5 filter=lfs diff=lfs merge=lfs -text
 *.tq filter=lfs diff=lfs merge=lfs -text
 *.parquet filter=lfs diff=lfs merge=lfs -text
+retrieval/vector_store/*.csv filter=lfs diff=lfs merge=lfs -text
