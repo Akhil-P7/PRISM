@@ -24,8 +24,12 @@ def test_demo_is_illustrative(pipeline, trajectory_class):
     result = pipeline.generate_demo_insight(trajectory_class, "demo")
     assert result.overall_severity in {"low", "moderate", "high"}
     assert result.evidence_source == "illustrative"
-    assert "identified" not in result.summary
-    assert "Illustrative" in result.summary
+    evidence = [o for o in result.observations if o.category == "similar_cases"]
+    assert evidence and "Illustrative" in evidence[0].text
+    assert all("identified" not in o.text for o in evidence)
+    # Simulated-context summary must not carry audio/retrieval evidence (T09).
+    assert "Illustrative" not in result.summary
+    assert not evidence[0].text.startswith("Simulated context")
 
 
 def test_absent_index_uses_illustrative_examples(pipeline):

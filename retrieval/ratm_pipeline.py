@@ -183,7 +183,11 @@ class RATMPipeline:
     def _get_feature_stats(self) -> dict[str, tuple[float, float]]:
         """Load or compute feature normalization stats from the training set."""
         if not hasattr(self, "_feature_stats_cache"):
-            train_csv = Path("datasets/temporal/temporal_train.csv")
+            # Resolve from this module, not the working directory.
+            train_csv = (
+                Path(__file__).resolve().parents[1]
+                / "datasets/temporal/temporal_train.csv"
+            )
             if train_csv.exists():
                 from models.temporal_transformer.dataset import TemporalDataset
 

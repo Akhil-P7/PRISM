@@ -211,9 +211,18 @@ clip. UI and JSON now label the generated 30-day context and synthetic-only
 Transformer training. Patient IDs seed histories through SHA-256, so different
 patients vary while repeat runs are reproducible. Audio no longer selects the
 suggested trajectory. Disease/retrieval output is separated from context
-confidence, severity and narrative. Removed unverifiable fallback normalization
-statistics; the tracked synthetic training CSV supplies them.
+confidence, severity and narrative. The hard-coded fallback normalization
+statistics were removed; they duplicated values computed from the tracked
+synthetic training CSV, which now supplies them.
 Verification: repeatability/different-patient and provenance tests; app health.
+
+Review follow-up: the separation was incomplete. The retrieval observation
+(an audio-derived result) still appeared in the simulated "Context summary" and
+"Context observations", and could raise "Context severity". In simulated mode it
+is now left out of all three and shown under "From your audio: acoustic retrieval
+evidence". The CSV path was relative to the working directory, so the
+Transformer failed if the app was started from another folder; it is now resolved
+from the module's location. The demo-mode test now asserts the separation.
 
 ### T10: Decode accepted audio formats robustly
 

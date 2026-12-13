@@ -123,6 +123,11 @@ def _build_summary(
     Takes the trajectory observation (always first) and appends
     the highest-severity non-trajectory observation for context.
     """
+    # With a simulated trajectory, the summary describes only that context;
+    # audio-derived retrieval evidence is reported separately.
+    if memory.trajectory_source == "simulated":
+        observations = [o for o in observations if o.category != "similar_cases"]
+
     # Start with trajectory observation
     traj_obs = [o for o in observations if o.category == "trajectory"]
     summary = traj_obs[0].text if traj_obs else ""
@@ -182,9 +187,15 @@ def generate_insight(memory: PatientMemory) -> ClinicalInsight:
             if observation.category != "similar_cases":
                 observation.text = "Simulated context: " + observation.text
 
-    # Compute overall severity
+    # Compute overall severity. With a simulated trajectory this is a "context
+    # severity", so audio-derived retrieval evidence must not raise it.
+    context_observations = (
+        [o for o in observations if o.category != "similar_cases"]
+        if memory.trajectory_source == "simulated"
+        else observations
+    )
     overall_severity = _compute_overall_severity(
-        observations,
+        context_observations,
         memory.trajectory.predicted_class,
     )
 

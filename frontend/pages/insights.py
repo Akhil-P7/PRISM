@@ -325,7 +325,16 @@ def _render_clinical_report(insight: dict, patient_name: str = ""):
     )
 
     # ── Key Metrics ──
-    st.markdown("#### Acoustic retrieval evidence")
+    simulated = insight.get("trajectory_source") == "simulated"
+    observations = insight.get("observations", [])
+    evidence_observations = [
+        o for o in observations if o["category"] == "similar_cases"
+    ]
+    if simulated:
+        # Keep audio-derived evidence out of the simulated-context section below.
+        observations = [o for o in observations if o["category"] != "similar_cases"]
+
+    st.markdown("#### From your audio: acoustic retrieval evidence")
     st.write(f"Evidence source: **{insight['evidence_source']}**")
     st.caption(insight.get("evidence_note", ""))
     if insight["evidence_source"] == "turbovec":
@@ -341,6 +350,9 @@ def _render_clinical_report(insight: dict, patient_name: str = ""):
         )
     elif insight["evidence_source"] == "illustrative":
         st.warning("Illustrative examples only; no retrieved evidence for this audio.")
+    if simulated:
+        for obs in evidence_observations:
+            st.markdown(obs["text"])
 
     # ── Disease Probabilities ──
     probs = insight.get("disease_probabilities")
@@ -405,7 +417,6 @@ def _render_clinical_report(insight: dict, patient_name: str = ""):
     st.markdown("")
 
     # ── Observations ──
-    observations = insight.get("observations", [])
     if observations:
         st.markdown("#### Context observations")
         for i, obs in enumerate(observations):
