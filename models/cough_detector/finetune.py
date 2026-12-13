@@ -49,6 +49,7 @@ from models.cough_detector.finetune_dataset import create_finetune_loaders
 from models.cough_detector.model import CoughDetector, build_model
 from models.shared.checkpoint import load_checkpoint, save_checkpoint
 from models.shared.metrics import MetricTracker
+from models.shared.training_policy import loss_pos_weight
 
 console = Console()
 
@@ -109,6 +110,7 @@ class FineTuneTrainer:
         freeze_epochs: int = 5,
         patience: int = 5,
         checkpoint_path: str | Path = "models/checkpoints/cough_detector_finetuned.pt",
+        imbalance: str = "sampler",
     ) -> None:
         self.model = model
         self.train_loader = train_loader
@@ -120,7 +122,8 @@ class FineTuneTrainer:
         self.checkpoint_path = Path(checkpoint_path)
 
         # Loss with class weighting
-        pos_weight_val = getattr(train_loader.dataset, "pos_weight", 1.0)
+        self.imbalance = imbalance
+        pos_weight_val = loss_pos_weight(train_loader, imbalance)
         self.criterion = nn.BCEWithLogitsLoss(
             pos_weight=torch.tensor([pos_weight_val], device=device)
         )
@@ -363,6 +366,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="PRISM Cough Detector — Fine-Tuning for Mic Robustness"
     )
+    from models.cough_detector.run_training import load_config
+
+    cough_config = load_config()["cough_detector"]
+    parser.add_argument(
+        "--imbalance",
+        choices=("sampler", "pos_weight", "both"),
+        default=cough_config.get("imbalance", "sampler"),
+    )
     parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--freeze-epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=64)
@@ -410,6 +421,7 @@ def main() -> None:
         batch_size=args.batch_size,
         num_workers=0,  # Windows compatibility
         augment_prob=args.augment_prob,
+        imbalance=args.imbalance,
     )
 
     # Build model and load pre-trained checkpoint
@@ -443,6 +455,7 @@ def main() -> None:
             epochs=args.epochs,
             freeze_epochs=args.freeze_epochs,
             patience=args.patience,
+            imbalance=args.imbalance,
         )
         best = trainer.train()
 

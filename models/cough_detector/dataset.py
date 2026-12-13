@@ -28,6 +28,7 @@ import torch
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 
+from models.shared.training_policy import uses_sampler
 from models.shared.transforms import Normalize, SpecAugment
 
 
@@ -139,7 +140,8 @@ def create_dataloaders(
     num_workers: int = 0,
     seed: int = 42,
     pin_memory: bool = True,
-    weighted_sampling: bool = True,
+    weighted_sampling: bool | None = None,
+    imbalance: str = "sampler",
 ) -> dict[str, DataLoader]:
     """
     Create train/val/test DataLoaders from manifest.csv.
@@ -156,6 +158,8 @@ def create_dataloaders(
     Returns:
         Dict with keys "train", "val", "test" → DataLoader.
     """
+    if weighted_sampling is None:
+        weighted_sampling = uses_sampler(imbalance)
     splits = split_by_subject(manifest_path, seed=seed)
 
     loaders: dict[str, DataLoader] = {}

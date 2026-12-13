@@ -32,6 +32,7 @@ from torch.utils.data import DataLoader
 
 from models.shared.checkpoint import save_checkpoint
 from models.shared.metrics import MetricTracker
+from models.shared.training_policy import loss_pos_weight
 
 console = Console()
 
@@ -63,7 +64,8 @@ class Trainer:
         self.device = device
 
         # Loss with class weighting
-        pos_weight_val = getattr(train_loader.dataset, "pos_weight", 1.0)
+        self.imbalance = config.get("imbalance", "sampler")
+        pos_weight_val = loss_pos_weight(train_loader, self.imbalance)
         self.criterion = nn.BCEWithLogitsLoss(
             pos_weight=torch.tensor([pos_weight_val], device=device)
         )

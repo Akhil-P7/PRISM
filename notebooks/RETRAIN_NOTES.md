@@ -1,0 +1,57 @@
+# Colab work still required
+
+No training was run on the laptop. Existing checkpoint metrics describe the old
+weights. Run these cells in a GPU Colab after copying this branch to Drive as
+`MyDrive/prism-colab` and placing `datasets-features.zip` there, as in the original
+notebook. New checkpoints go into a new directory; do not overwrite old weights.
+
+## Cell 1: setup
+
+```python
+from google.colab import drive
+drive.mount('/content/drive')
+from pathlib import Path
+import os, sys, zipfile, subprocess, datetime
+ROOT = Path('/content/drive/MyDrive/prism-colab')
+os.chdir(ROOT)
+sys.path.insert(0, str(ROOT))
+subprocess.run([sys.executable, '-m', 'pip', 'install', 'torch', 'torchvision', 'numpy', 'pandas', 'scikit-learn', 'scipy', 'loguru', 'rich', 'pyyaml', 'tqdm'], check=True)
+FEATURES = Path('/content/prism_features')
+FEATURES.mkdir(exist_ok=True)
+with zipfile.ZipFile('/content/drive/MyDrive/datasets-features.zip') as archive:
+    archive.extractall(FEATURES)
+manifests = list(FEATURES.rglob('manifest.csv'))
+assert len(manifests) == 1, manifests
+MANIFEST = manifests[0]
+FEATURES = MANIFEST.parent
+OUTPUT = ROOT / 'models' / 'checkpoints' / ('viva_' + datetime.datetime.now(datetime.UTC).strftime('%Y%m%dT%H%M%SZ'))
+OUTPUT.mkdir(exist_ok=False)
+import torch
+assert torch.cuda.is_available(), 'Select a GPU Colab runtime'
+torch.manual_seed(42)
+torch.cuda.manual_seed_all(42)
+```
+
+## Cell 2: base CNN with corrected policy (T11/T12)
+
+```python
+from models.cough_detector.run_training import load_config
+from models.cough_detector.dataset import create_dataloaders
+from models.cough_detector.model import build_model
+from models.cough_detector.train import Trainer
+config = load_config()
+cfg = dict(config['cough_detector'])
+cfg['checkpoint_dir'] = str(OUTPUT)
+loaders = create_dataloaders(manifest_path=MANIFEST, features_dir=FEATURES,
+    batch_size=cfg['batch_size'], num_workers=0, seed=42, imbalance=cfg['imbalance'])
+model = build_model(pretrained=True, device=torch.device('cuda'))
+best = Trainer(model, loaders['train'], loaders['val'], cfg, torch.device('cuda')).train()
+import json
+(ROOT / 'evaluation' / 'retrained_cnn_validation.json').write_text(json.dumps(best, indent=2))
+```
+
+`sampler` is the default. It forces loss pos_weight to 1.0. `pos_weight` disables
+the sampler. For the requested `both` compatibility setting, sampling still takes
+precedence and logs that the loss weight is 1.0, preventing double correction.
+Do not substitute these weights into the app until evaluation is complete;
+rebuild the embedding index and disease head if the backbone changes.

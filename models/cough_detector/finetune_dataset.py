@@ -29,6 +29,7 @@ import pandas as pd
 import torch
 from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 
+from models.shared.training_policy import uses_sampler
 from models.shared.transforms import Normalize, SpecAugment
 
 # Audio config (must match training.yaml)
@@ -202,6 +203,7 @@ def create_finetune_loaders(
     seed: int = 42,
     augment_prob: float = 0.8,
     pin_memory: bool = True,
+    imbalance: str = "sampler",
 ) -> dict[str, DataLoader]:
     """
     Create train/val/test DataLoaders with mic augmentation for fine-tuning.
@@ -232,7 +234,7 @@ def create_finetune_loaders(
         sampler = None
         shuffle = split_name == "train"
 
-        if split_name == "train":
+        if split_name == "train" and uses_sampler(imbalance):
             labels = df["is_cough"].astype(int).values
             class_counts = np.bincount(labels)
             weights = 1.0 / class_counts[labels]

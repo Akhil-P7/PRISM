@@ -138,6 +138,7 @@ def main() -> None:
         num_workers=num_workers,
         seed=seed,
         pin_memory=training_cfg.get("pin_memory", True),
+        imbalance=cough_cfg.get("imbalance", "sampler"),
     )
 
     # Build model

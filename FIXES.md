@@ -177,3 +177,13 @@ decode from a buffer. Empty/nonfinite audio is rejected clearly. Playback uses
 the upload's MIME type. Files: frontend/inference.py, pages/insights.py and audio
 unit tests. Verification: generated WAV and OGG both classify successfully;
 forced soundfile failure exercises the fallback. Full report checks follow in T17.
+
+### T11: One imbalance correction at a time ? code fixed, retrain pending
+
+The sampler and weighted loss both changed class balance. Added a logged policy
+shared by base and fine-tuning loaders/trainers. Default sampler uses loss weight
+1.0; pos_weight disables resampling. The requested both setting also forces 1.0
+when sampling, with an explicit warning, following the no-double-correction rule.
+Files: configs/training.yaml, cough dataset/train/CLI files, shared/training_policy.py.
+Verification: policy and mismatched-loader tests, without training. Run cells 1/2
+in notebooks/RETRAIN_NOTES.md on Colab; existing checkpoints remain unchanged.
