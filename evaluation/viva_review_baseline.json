@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-13",
+  "timezone": "Asia/Calcutta",
+  "stage": "baseline_before_fixes",
+  "shell": "Git Bash",
+  "python_environment": ".venv/Scripts/python",
+  "python_version": "3.11.15",
+  "execution_note": "Existing virtual environment needed execution outside sandbox to access its base interpreter. System Python 3.14 lacked fastapi and pytest.",
+  "backend_import": {"command": "python -c \"import backend.main\"", "outcome": "success", "output": ""},
+  "pytest": {
+    "command": "python -m pytest -q",
+    "exit_code": 0,
+    "collected": 29,
+    "passed": 29,
+    "failed": 0,
+    "errors": 0,
+    "duration_seconds": 23.64,
+    "summary": "29 passed in 23.64s"
+  },
+  "retrieval": {
+    "ignored": true,
+    "ignore_output": ".gitignore:87:vector_store/\tretrieval/vector_store/search.py",
+    "tracked_files": [],
+    "local_files": ["__init__.py", "__pycache__", "cough_embeddings.tq", "index_builder.py", "index_metadata.csv", "search.py"],
+    "index_size_bytes": 34104414,
+    "metadata_size_bytes": 18841714
+  },
+  "disposition": "Paused under user ground rule 6: backend import and tests succeed locally, unlike expected missing-module and collection errors. Ignored local retrieval files do not establish fresh-checkout success.",
+  "new_model_metrics": []
+}

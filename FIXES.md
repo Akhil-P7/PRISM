@@ -1,0 +1,93 @@
+# PRISM viva review
+
+## Status
+
+The user authorized continuation after the baseline mismatch. Work proceeds on
+`fix/viva-review`; local retrieval imports pass because ignored files exist.
+Checkpoints and the existing untracked `diagrams/` folder remain untouched.
+
+## Baseline
+
+Date: 2026-12-13 (Asia/Calcutta). Commands ran through Git Bash. Python checks used `.venv/Scripts/python`, Python 3.11.15. Execution outside the sandbox was necessary to access the environment's base interpreter. System Python 3.14 lacks fastapi and pytest and is outside the project's declared Python range.
+
+### git status
+
+```text
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+
+        diagrams/
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+### git lfs ls-files
+
+```text
+4a2bd7ed80 - frontend/assets/hero.png
+d7aed1a513 * models/checkpoints/cough_detector_best.pt
+79fba4c9bc * models/checkpoints/cough_detector_finetuned.pt
+749eb4e806 * models/checkpoints/disease_classifier_v1.pt
+26f655b053 * models/checkpoints/temporal_transformer_best.pt
+b9ff96aef1 * models/embeddings/embeddings_metadata.csv
+```
+
+### python -c "import backend.main"
+
+Succeeded with no output in the project environment, unlike the expected missing-module failure.
+
+### python -m pytest -q
+
+```text
+============================= test session starts =============================
+platform win32 -- Python 3.11.15, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\Users\Dell\Desktop\PRISM
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.13.0, asyncio-0.24.0, cov-6.3.0
+asyncio: mode=Mode.STRICT, default_loop_scope=None
+collected 29 items
+
+tests\test_cough_dataset.py .......                                      [ 24%]
+tests\test_cough_model.py ......                                         [ 44%]
+tests\test_retrieval.py ..........                                       [ 79%]
+tests\unit\test_project_setup.py ......                                  [100%]
+
+============================= 29 passed in 23.64s =============================
+```
+
+### git check-ignore -v retrieval/vector_store/search.py
+
+```text
+.gitignore:87:vector_store/ retrieval/vector_store/search.py
+```
+
+### ls retrieval/vector_store
+
+The directory listing (`ls -l`) contained:
+
+```text
+__init__.py
+__pycache__/
+cough_embeddings.tq
+index_builder.py
+index_metadata.csv
+search.py
+```
+
+The index is 34,104,414 bytes and metadata CSV is 18,841,714 bytes. `git ls-files retrieval/vector_store` returned no output. T07 will require the requested CSV LFS rule.
+
+All new measurements are saved in `evaluation/viva_review_baseline.json`. No model-performance metrics were measured. Baseline tests do not verify the proposed fixes. Final verification has not run.
+
+## Task log
+
+### T01: Docker SDK Space
+
+The root Dockerfile launched the backend instead of the Streamlit app. Preserved
+it as Dockerfile.local and updated Compose to use that file. The root image now
+uses Python 3.11, an unprivileged user and port 7860. README declares Docker SDK.
+The slim requirements file is supplied by T02. Verification: static Docker/README
+checks and a Streamlit health check after the task commit (see evaluation/).

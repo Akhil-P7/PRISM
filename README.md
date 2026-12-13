@@ -3,9 +3,8 @@ title: PRISM - Patient Respiratory Intelligence
 emoji: 🩺
 colorFrom: blue
 colorTo: green
-sdk: streamlit
-sdk_version: 1.58.0
-app_file: frontend/app.py
+sdk: docker
+app_port: 7860
 pinned: false
 ---
 
