@@ -6,10 +6,17 @@ Launch with:
 """
 
 import os
+import sys
+from pathlib import Path
 
-import streamlit as st
+# Streamlit may launch this file without the repository root on sys.path.
+_PROJECT_ROOT = str(Path(__file__).resolve().parents[1])
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
 
-from frontend.styles import inject_css, inject_sidebar_nav
+import streamlit as st  # noqa: E402
+
+from frontend.styles import inject_css, inject_sidebar_nav  # noqa: E402
 
 st.set_page_config(
     page_title="PRISM — Patient Respiratory Intelligence System",

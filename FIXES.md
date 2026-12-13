@@ -104,3 +104,9 @@ Commit-hook note: the initial mypy hook examined untracked diagrams and failed.
 A separate project-directory check also found pre-existing typing issues in the
 old disease evaluator and ingestion adapter. Only this hook is skipped until
 T18 resolves its scope; formatting and other commit hooks remain enabled.
+
+### T03: Frontend import path
+
+Direct Streamlit execution could not find the frontend package. frontend/app.py
+now inserts its resolved project root before importing frontend.styles.
+Verification: import ordering inspection and post-commit Streamlit health check.
