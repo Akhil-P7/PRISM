@@ -1,77 +1,78 @@
 # 01 - PRISM: System Overview & Bootstrap Guide
 
-**Version:** 1.0
+**Version:** 1.0 (research prototype)
 **Document Type:** System Overview & Engineering Onboarding
 
 ---
 
 ## 1. Executive Overview
 
-PRISM (Patient Respiratory Intelligence System) is an end‑to‑end AI‑powered platform for Patient respiratory sound analysis. It ingests raw audio recordings from patients, extracts high‑resolution acoustic features, runs specialized deep‑learning models, stores learned embeddings, and retrieves clinically‑relevant cases to generate diagnostic insights.
+PRISM (Patient Respiratory Intelligence System) is a research prototype for respiratory sound analysis. It takes an audio recording, computes log-mel spectrograms, runs a cough detector and a disease head, retrieves acoustically similar segments from public datasets, and produces a report. It is not a medical device and has not been clinically validated.
 
-This document serves as both the high-level architecture overview and the mandatory onboarding guide for all PRISM engineering contributors.
+This document gives the high-level overview and the onboarding steps for contributors.
 
 ---
 
 ## 2. High‑Level Architecture
 
-![PRISM Architecture Diagram](file:///C:/Users/Dell/.gemini/antigravity-ide/brain/8231ace3-7d63-4b0e-bbf8-2155ab9b5708/prism_architecture_diagram_1781090250312.png)
+A text diagram of the module layout is in `docs/02_System_Architecture.md`, section 3.
 
 ### Core Building Blocks
 | Layer | Component | Responsibility |
 |-------|-----------|----------------|
-| **Ingestion** | Audio Processing & Feature Extraction | Load WAV/FLAC files, normalize sampling rate (16 kHz), compute mel‑spectrograms, extract temporal descriptors. |
-| **Modeling** | Cough Detection CNN | Binary classification and segmentation of cough events within a recording. |
-| | Temporal Transformer | Captures longitudinal patterns across repeated recordings, predicts disease progression. |
-| | Embedding Generator | Produces a fixed‑size 512‑dim vector summarizing the respiratory signature. |
-| **Retrieval** | TurboVec Vector Store | Approximate nearest‑neighbour search over embeddings using Google’s TurboQuant algorithm. |
-| **API** | FastAPI (Uvicorn) | Orchestrates pipelines, exposes REST endpoints for inference, retrieval, and admin tasks. |
-| **Persistence** | PostgreSQL | Stores patient metadata, session info, model predictions, audit logs. |
-| | TurboVec (disk‑backed) | Stores high‑dimensional embeddings with 4‑bit quantization for rapid similarity search. |
-| **Presentation** | Streamlit Dashboard | Interactive UI for clinicians: spectrogram visualization, inference results, similarity heat‑maps, temporal trend charts. |
+| **Ingestion** | Audio Processing & Feature Extraction | Load audio, resample to 16 kHz mono, split into 3 s windows (0.5 s overlap), compute 128-band log-mel spectrograms. |
+| **Modeling** | Cough Detection CNN | ResNet-18 on 1-channel log-mel input. Scores each 3 s segment; `encode()` returns 512-D global-average-pooled (GAP) features. |
+| | Disease Classifier | MLP head over L2-normalised `encode()` features of `cough_detector_finetuned.pt`; 9 classes. No held-out evaluation yet: the subject-level training and evaluation scripts exist (T14), the Colab retrain is pending. |
+| | Temporal Transformer | Classifies 30 days of cough statistics into 4 trajectories. **Trained only on synthetic data**; in the app it runs on a simulated history. |
+| **Retrieval** | TurboVec Vector Store | Approximate nearest-neighbour search over 131,155 L2-normalised `encode()` vectors from `cough_detector_best.pt`, 4-bit quantised. TurboVec is an open-source implementation of Google Research's TurboQuant method, not a Google product. |
+| **API** | FastAPI (Uvicorn) | Retrieval search/health and insight endpoints for local use. The Streamlit app does not call it. |
+| **Persistence** | PostgreSQL | Dataset, subject and recording metadata used during ingestion and feature extraction. |
+| | TurboVec index files | `retrieval/vector_store/cough_embeddings.tq` + `index_metadata.csv` (Git LFS). |
+| **Presentation** | Streamlit app | Upload or record audio, run inference in-process, show the report with its evidence source. |
 
 ---
 
-## 3. Data Flow (Audio → Insight)
+## 3. Data Flow (Audio → Report)
 
-1. **Raw Audio** – `.wav`/`.flac` (≥ 10 s, 16 kHz) uploaded via API or UI.
-2. **Pre‑processing** – Normalization → Spectrogram → Feature tensor.
-3. **Model Inference** –
-   - *Cough Detection* flags cough segments.
-   - *Temporal Transformer* analyzes sequence of segments.
-   - *Embedding Generator* compresses the processed tensor into a 512‑D vector.
-4. **Storage** – Embedding saved in TurboVec; metadata & predictions persisted in PostgreSQL.
-5. **Retrieval** – TurboVec returns *k* nearest historical embeddings.
-6. **Insight Synthesis** – Retrieval results combined with patient history → JSON payload.
-7. **Frontend** – Streamlit consumes the JSON, renders visual diagnostics and a risk score.
+1. **Raw audio**: uploaded (WAV, OGG, FLAC, MP3, WebM or M4A) or recorded in the Streamlit app. Decoding tries soundfile, then librosa, then ffmpeg (needed for M4A and browser WebM/Opus).
+2. **Pre-processing**: 16 kHz mono → 3 s windows → log-mel (128 mels) → per-sample z-score.
+3. **Cough detection**: `cough_detector_finetuned.pt` scores every segment; the most cough-like segment is kept.
+4. **Embeddings of that segment** (two checkpoints, on purpose):
+   - Disease head input: `F.normalize(finetuned.encode(x))`.
+   - Retrieval query: `F.normalize(best.encode(x))`, because the index was built from `cough_detector_best.pt` (`evaluation/index_provenance.json`: mean cosine 1.0000 with best.pt vs 0.949 with finetuned.pt when re-encoding indexed segments).
+5. **Retrieval**: TurboVec returns the nearest indexed segments, grouped by subject and ranked by similarity only.
+6. **Simulated context**: a 30-day history is generated (seeded from the patient ID) and classified by the Temporal Transformer. It is labelled as simulated and is not evidence about the audio.
+7. **Report**: the app separates "from your audio" (cough probability, disease probabilities, retrieved cases) from "simulated" (trajectory).
+
+Nothing from an uploaded clip is written to the index or the database.
 
 ---
 
-## 4. Machine‑Learning Models (V1.0 Completed)
+## 4. Machine‑Learning Models
 
-All AI models in PRISM have been fully implemented in **PyTorch** and are exported via `torchscript` for fast inference inside the FastAPI service.
+All models are implemented in **PyTorch** and stored as `.pt` files (Git LFS). The two cough detectors and the Temporal Transformer are loaded with `models/shared/checkpoint.py` (`weights_only=True` first, with a logged fallback). The disease head is a plain `state_dict` and is loaded with `torch.load(..., weights_only=True)` in `frontend/resources.py`. No TorchScript export is used.
 
-| Model | Architecture | Training Data | Output |
-|-------|--------------|---------------|--------|
-| **Cough Detection CNN** | 2‑D ConvNet (ResNet‑18 backbone) | COUGHVID, Coswara, ICBHI (≈131k segments) | Binary mask, confidence score |
-| **Temporal Transformer** | Stacked transformer encoder (3 layers, 4 heads) | Longitudinal synthetic patient trajectories | Progression trajectory (Stable, Improving, Increasing, Abnormal) |
-| **Embedding Generator** | L2-Normalized projection head on the CNN | Same as above | 512‑dim float vector |
+| Model | Architecture | Training Data | Output | Evidence in repo |
+|-------|--------------|---------------|--------|------------------|
+| **Cough Detection CNN** | ResNet-18, 1-channel conv1 | COUGHVID, Coswara, ICBHI segments, subject-level split (the index holds 131,155 segments) | Cough logit; 512-D GAP features via `encode()` | `finetune_eval.json` clean_test AUC 0.8801 |
+| **Disease Classifier** | MLP head with gradient-reversal domain branch | Labelled segments from the three datasets, features from `cough_detector_finetuned.pt` | 9 classes: Healthy, COVID-19, COPD, Asthma, Pneumonia, URTI, LRTI, Bronchiectasis, Bronchiolitis | None yet: the shipped head was trained without a held-out split; retrain and held-out evaluation pending (T14) |
+| **Temporal Transformer** | Encoder-only Transformer (3 layers, 4 heads) | **Synthetic** 30-day trajectories only (`datasets/temporal/*.csv`) | Stable, Improving, Increasing, Abnormal | `temporal_eval.json` (synthetic test set only) |
+
+Retrieval uses the L2-normalised `encode()` GAP features, not the `fc_embed` projection head. `fc_embed` exists in the model but is used neither by the app nor by the index.
 
 ---
 
 ## 5. Engineering Standards & Bootstrap Guide
 
-PRISM follows a research-first engineering workflow prioritizing reproducibility, modularity, and testability.
-
 ### 5.1 Technology Stack
-- **Core Language:** Python 3.11 (Stable, excellent ML ecosystem)
-- **Backend:** FastAPI (Async support, strong typing)
+- **Core Language:** Python 3.11
+- **Backend:** FastAPI
 - **Machine Learning:** PyTorch, Librosa, Torchaudio
-- **Database:** PostgreSQL & TurboVec
-- **Frontend:** Streamlit (Phase 1)
+- **Storage:** PostgreSQL (ingestion metadata) and TurboVec (vector index)
+- **Frontend:** Streamlit, deployed as a Docker SDK Space on Hugging Face (port 7860)
 
 ### 5.2 Dependency Management (Poetry)
-We exclusively use Poetry for lock files, dependency isolation, and reproducible builds.
+Poetry manages the development environment. The Space uses the smaller pinned `requirements-space.txt` (CPU-only torch).
 ```bash
 pip install poetry
 poetry install
@@ -79,36 +80,29 @@ poetry shell
 ```
 
 ### 5.3 Python Coding Standards & Pre-Commit
-No code should be merged without passing our automated quality gates.
+Quality checks:
 
 - **Formatter:** `Black`
 - **Import Sorting:** `isort`
 - **Linter:** `Ruff`
-- **Type Checking:** `MyPy`
+- **Type Checking:** `MyPy` (pre-commit hook only)
 
-Initialize your environment before your first commit:
+In CI, the `checks` job of `.github/workflows/huggingface_sync.yml` (added in T18) runs ruff, black, isort (pinned versions) and pytest; the `sync-to-hub` job runs only if it passes. MyPy runs only in pre-commit. Initialise the hooks before your first commit:
 ```bash
 poetry add --group dev pre-commit
 pre-commit install
 ```
 
 ### 5.4 Testing Framework
-We use **Pytest**. Tests are divided into `tests/unit/`, `tests/integration/`, and `tests/e2e/`.
+We use **Pytest**. Tests live in `tests/` (top-level model and retrieval tests), `tests/unit/` and `tests/integration/`; see `docs/08_Testing_Strategy.md` for the exact layout.
 ```bash
 pytest
 ```
 
 ### 5.5 Git Workflow
 - Never commit directly to `main`.
-- Branching strategy: `feature/audio`, `feature/temporal`, `feature/frontend`.
-- Workflow: Feature Branch -> Pull Request -> Code Review -> Merge into `develop` -> Release to `main`.
+- Work on feature or fix branches (e.g. `fix/viva-review`) and merge through a pull request.
+- A push to `main` triggers the Hugging Face sync workflow.
 
 ### 5.6 Environment Setup
-Create a `.env` file at the root of the project (never commit this to Git).
-```env
-DATABASE_URL=postgresql://user:password@localhost/prism
-TURBOVEC_INDEX_PATH=./vector_store
-DATASET_PATH=./datasets
-MODEL_PATH=./models
-LOG_LEVEL=INFO
-```
+Copy `.env.example` to `.env` at the project root (never commit `.env`) and adjust the database URL and paths. The Streamlit app reads the checkpoints from `models/checkpoints/` and the index from `retrieval/vector_store/` relative to the project root.

@@ -101,3 +101,51 @@ kept for audit. FastMicAugment is spectrogram-domain simulation with known flaws
 robustness. Test samples use deterministic per-index seeds and no SpecAugment.
 This evaluation needs no retraining: the same command with default checkpoints
 measures the current models (see evaluation/mic_robustness_eval.json if run).
+
+## Cell 5: disease head on a subject-level split, then held-out evaluation (T14)
+
+Before running this, copy these repo files into `ROOT` on Drive, keeping their folders. `scripts/prepare_colab.py` copies only `configs/` and `models/`, so it does not include them.
+- `scripts/__init__.py`
+- `scripts/train_disease_classifier.py`
+- `scripts/evaluate_disease_classifier.py`
+- `evaluation/__init__.py`
+- `evaluation/per_dataset_eval.py`
+- `evaluation/disease_split.json`
+- `retrieval/vector_store/index_metadata.csv`: the real CSV of about 19 MB, not the Git LFS pointer. Run `git lfs pull` locally first.
+
+```python
+needed = ['scripts/__init__.py', 'scripts/train_disease_classifier.py',
+          'scripts/evaluate_disease_classifier.py', 'evaluation/__init__.py',
+          'evaluation/per_dataset_eval.py', 'evaluation/disease_split.json',
+          'retrieval/vector_store/index_metadata.csv']
+missing = [p for p in needed if not (ROOT / p).exists()]
+assert not missing, missing
+DISEASE_HEAD = OUTPUT / 'disease_classifier_split.pt'
+# Backbone = the fine-tuned checkpoint the app uses today. Do NOT swap in a CNN
+# retrained in Cell 3: its split comes from the Colab manifest and may differ,
+# which would leak disease test subjects into the backbone's training data.
+BACKBONE = ROOT / 'models' / 'checkpoints' / 'cough_detector_finetuned.pt'
+SPLIT = ROOT / 'evaluation' / 'disease_split.json'
+INDEX_META = ROOT / 'retrieval' / 'vector_store' / 'index_metadata.csv'
+subprocess.run([sys.executable, '-m', 'scripts.train_disease_classifier',
+    '--manifest', str(MANIFEST), '--features-dir', str(FEATURES),
+    '--backbone', str(BACKBONE), '--split-file', str(SPLIT),
+    '--index-metadata', str(INDEX_META),
+    '--output', str(DISEASE_HEAD)], check=True)
+subprocess.run([sys.executable, '-m', 'scripts.evaluate_disease_classifier',
+    '--checkpoint', str(DISEASE_HEAD), '--backbone', str(BACKBONE),
+    '--manifest', str(MANIFEST), '--features-dir', str(FEATURES),
+    '--split-file', str(SPLIT), '--index-metadata', str(INDEX_META),
+    '--output', str(ROOT / 'evaluation' / 'disease_classifier_eval.json')], check=True)
+```
+
+The split is built in three steps:
+1. Manifest rows that are not in the TurboVec index metadata are treated as silent. This is the same reconstruction T15 uses, which reproduces `finetune_eval.json` clean_test.
+2. `split_by_subject(seed=42)` runs on the whole reconstructed manifest.
+3. The result is filtered to the 9 `DISEASE_CLASSES`.
+
+Because the index metadata comes from the repo, the split does not depend on the `is_silent` flags in the Colab zip. Both scripts check that they reproduce the committed `evaluation/disease_split.json` and stop if they do not. Do not regenerate the file to get past that error.
+
+The hyperparameters are the notebook's: Adam lr 1e-3, batch 64, 25 epochs, final epoch kept. Only the training data changed: it is now train subjects only.
+
+Asthma, Pneumonia and LRTI have no test subjects, so the evaluator reports them with support 0 and null recall and F1. The evaluator refuses `disease_classifier_v1.pt` because it was trained on all labelled data.

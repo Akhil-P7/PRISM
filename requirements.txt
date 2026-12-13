@@ -31,7 +31,6 @@ decorator==5.3.1
 defusedxml==0.7.1
 distlib==0.4.2
 executing==2.2.1
-faiss-cpu==1.14.2
 fastapi==0.115.14
 fastjsonschema==2.21.2
 filelock==3.29.1

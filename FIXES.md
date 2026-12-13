@@ -375,3 +375,271 @@ Review follow-up:
   get no effective change. These flaws are commented in FastMicAugment and stated
   in the eval output's `limitation` field. Fixing them would change training
   augmentation, which would need a retrain.
+
+### T14: Disease classifier has no held-out evaluation
+
+**What was wrong.** The notebook `notebooks/PRISM_Disease_Classification.ipynb` trained the disease head on every labelled segment and kept no test set. So `models/checkpoints/disease_classifier_v1.pt` has never been tested on people it did not see in training. The old `scripts/evaluate_disease_classifier.py` drew 200 segments per class from that same data, so it measured training accuracy. The old `scripts/train_disease_classifier.py` trained on random numbers (`MockEmbeddingDataset`).
+
+**Why it mattered.** No disease metric from this project could be presented as evidence that the model works on new people.
+
+**What changed.**
+- `scripts/train_disease_classifier.py` is now the real training script. It follows the notebook's method: the 9 `DISEASE_CLASSES`, features from `F.normalize(encode())` of `cough_detector_finetuned.pt`, ICBHI as domain 0, `UnifiedUniversalClassifier`, Adam with lr 1e-3, batch 64, 25 epochs, the same gradient-reversal alpha schedule, balanced class weights, and the final epoch kept. Some implementation details differ, but the method does not:
+  - features are computed once instead of in every batch (the CNN is frozen in eval mode, so the vectors are the same);
+  - shuffling is seeded;
+  - alpha uses `math.exp` instead of `torch.exp`;
+  - a final batch of exactly one sample would be dropped, because BatchNorm cannot train on one sample. This does not happen with the committed split.
+- The one real change is the data. The head is trained on **train subjects only**.
+- **How the split is made.** The current `datasets/features/manifest.csv` was rewritten after the CNN was trained. It now marks every row as non-silent, which adds 315 Coswara rows that the TurboVec index does not contain. Splitting that file as it stands would put people in different splits from the ones the CNN used. So the script uses the same reconstruction as T15 (`reconstruct_training_manifest` in `evaluation/per_dataset_eval.py`):
+  - any manifest row that is not in `retrieval/vector_store/index_metadata.csv` is treated as silent;
+  - `split_by_subject(seed=42)` then runs on the whole reconstructed manifest;
+  - the result is filtered to the disease labels.
+  The reconstructed split has 19,733 test segments from 5,364 subjects. That matches T15's test split exactly (both files). T15 found that this split reproduces every metric in `models/checkpoints/finetune_eval.json` → `clean_test` exactly (`evaluation/per_dataset_eval.json`, abs_diff 0.0 on all six metrics). This is strong evidence, but not proof, that every disease test subject was also a test subject when the fine-tuned CNN was trained. The base CNN used the same function and seed, but no saved number confirms its split on its own. The reconstruction leaves out 278 disease segments (272 Healthy, 6 COVID-19) and 14 Healthy subjects who appear only in those rows (`evaluation/disease_split.json`).
+- An earlier version of this fix split the current manifest without the reconstruction. Many of its test subjects were in the CNN's training split, so it was replaced.
+- The split is saved in `evaluation/disease_split.json`: subject IDs, subject and segment counts per class for each split, the reconstruction summary, and a SHA-256 fingerprint. The new checkpoint stores that fingerprint and the backbone's SHA-256 in its metadata. Training stops if the split recomputed from the manifest and index metadata does not match the file.
+- `scripts/evaluate_disease_classifier.py` recomputes the test rows in exactly the same way and checks them against the fingerprint and the per-class counts. It reports per-class precision, recall, F1 and support, plus the 9×9 confusion matrix. It **refuses** any checkpoint without matching split metadata, so it refuses `disease_classifier_v1.pt` (a plain state_dict).
+- The mock script moved to `scripts/examples/domain_adversarial_mock_demo.py`, with a docstring saying it is a demo on random data.
+
+**Limitation you must state.** The test split (`evaluation/disease_split.json`) has:
+- **No test subjects** for Asthma, Pneumonia or LRTI. In the whole dataset Asthma has 1 subject, LRTI 2 and Pneumonia 6.
+- **Very few test subjects** for URTI (1 subject, 112 segments), Bronchiolitis (1 subject, 8 segments), Bronchiectasis (3 subjects, 128 segments) and COPD (5 subjects, 427 segments). Scores for these classes are anecdotal.
+- **Mostly Healthy segments:** 9,206 of the 10,571 test segments.
+
+So report per-class recall and macro F1 over the classes that have test data, not overall accuracy. The evaluator lists the zero-support classes with support 0 and null recall and F1.
+
+**How verified.**
+- 12 unit tests in `tests/unit/test_disease_scripts.py` use a tiny fake manifest with a fake index that leaves out some rows. They check that:
+  - rows missing from the index are excluded, and the split follows `split_by_subject` on the reconstructed manifest;
+  - the splits share no subjects;
+  - editing the split file is detected;
+  - a different manifest or a different index file is rejected;
+  - an LFS pointer instead of the CSV is rejected;
+  - `main()` trains only on train-split rows (run with a fake encoder);
+  - a plain state_dict, a different split and a different backbone are all refused;
+  - checkpoints are never overwritten;
+  - per-class metrics and the confusion matrix are produced.
+- Deliberately breaking the train-only selection, or the fingerprint check, makes the tests fail.
+- On the real data, the split file shows 0 subjects shared between any two splits. All 2,660 disease test subjects are in the reconstructed CNN test split.
+- Running the evaluator on `disease_classifier_v1.pt` stops with `CheckpointProvenanceError` and writes nothing.
+- No training was run on the laptop.
+
+**Status: fixed, retrain pending.** Run the Colab cell "T14" in `notebooks/RETRAIN_NOTES.md`. Do not report any disease metric until `evaluation/disease_classifier_eval.json` exists.
+
+### T15: Measure shortcut learning per source dataset
+
+**What was wrong.** In this data the source dataset decides the label. Every ICBHI (stethoscope) segment is labelled non-cough, every Coswara segment is labelled cough, and COUGHVID labels come from COUGHVID's own `cough_detected > 0.5` score. So the clean-test AUC of 0.8801 (models/checkpoints/finetune_eval.json, clean_test) could be partly earned by recognising which dataset a clip came from rather than by detecting coughs. This had never been measured.
+
+**What changed.** There is a new script, `evaluation/per_dataset_eval.py`. It loads `cough_detector_finetuned.pt` and rebuilds the test split by calling the same `create_finetune_loaders()` / `split_by_subject()` code that training used (seed 42, silent rows dropped, 70/15/15 split by subject). It runs on clean test data only: no mic augmentation, no SpecAugment, the same per-sample z-score, batch size 128, num_workers=0. For each source dataset, and for all data together, it reports the segment count, label shares, accuracy, precision, recall, specificity, F1 and AUC. When a metric cannot be computed, the script sets it to null and writes the reason next to it. As a control, it also scores a "dataset-name-only" baseline: each test segment gets its dataset's cough share from the train split.
+
+The script writes two files:
+- `evaluation/per_dataset_eval.json` holds all the numbers below.
+- `evaluation/per_dataset_predictions.csv` holds one row per test segment (mel_path, subject_id, dataset, label, logit, prob; 19,733 rows). Every metric can be recomputed from this file without running inference again.
+
+**A problem we found with the split.** `datasets/features/manifest.csv` was rewritten on 2026-06-25, two days after the checkpoint was saved (2026-06-23). The rewrite marked every row as non-silent. That brought back 315 Coswara rows that are not in the TurboVec index, which was built on 2026-06-19 (per_dataset_eval.json, split.reconstruction.rows_remarked_silent). Most of these rows are near-silent. Their median mel standard deviation is 2.09 dB, against 19.36 dB for the 6,288 indexed Coswara rows. Not all of them are silent, though: the largest value among the 315 is 19.82 dB (split.reconstruction.mel_std_db).
+
+These rows bring in 15 subjects who appear nowhere else in the data (split.reconstruction.subjects_only_in_remarked_rows), and that reshuffles the whole subject split. Suppose you split the current manifest as it is now. The real test set has 5,364 subjects, and only 1,713 of them would land in the new test set. Also, 6,808 of the new test set's 20,163 segments would come from subjects the model trained on, which is data leakage (split.drift_vs_current_manifest).
+
+The script therefore treats rows missing from the index as silent before it calls the split code. With that change, the overall result matches finetune_eval.json clean_test on all six metrics (loss 0.48118, accuracy 0.7461, AUC 0.8801, F1 0.7691, precision 0.9325, recall 0.6544), with an absolute difference of 0.0 on each (consistency_with_finetune_eval.abs_diff). This is strong evidence that it is the same test split. It cannot be proved, because the manifest inside the Colab zip is not available.
+
+**Results** (full test split of 19,733 segments, so no sampling was needed; 643.5 s on a laptop CPU, see runtime.total_seconds; all numbers from per_dataset_eval.json):
+- **COUGHVID** (17,571 segments, 66.77% cough): AUC 0.8491, accuracy 0.723, precision 0.9252, recall 0.6366. COUGHVID is the only source with both classes, so it is the only test of cough detection within a single source.
+- **Coswara** (1,020 segments, all cough): accuracy 0.8588. Because every segment is a cough, accuracy here is just recall, and AUC is undefined.
+- **ICBHI** (1,142 segments, all non-cough): accuracy 1.0. Because every segment is non-cough, accuracy here is just specificity, and AUC is undefined. Getting every stethoscope clip right may come from recognising the recording source rather than from detecting coughs.
+- **Overall:** AUC 0.8801, against 0.8491 within COUGHVID alone. Adding the single-label datasets raises the headline number. The dataset-name-only baseline reaches AUC 0.6152 (dataset_prior_baseline.auc), so dataset identity alone does not explain the model's score. That does not show the model ignores source cues.
+
+**How verified.**
+- The overall metrics match finetune_eval.json clean_test with zero difference (see above).
+- The script was run again for this revision. The per-dataset numbers, the baseline and the consistency check came out exactly the same as in the first version of the JSON.
+- 14 unit tests in `tests/unit/test_per_dataset_eval.py` cover:
+  - the metric function on a small hand-made prediction table: accuracy, precision, recall, specificity, F1, AUC, label shares and the predicted-cough share; mixed-class, all-negative and all-positive datasets; nulls with reasons; and a probability of exactly 0.5 counting as cough
+  - the stratified sampler
+  - the dataset-only baseline, including a test dataset that never appears in train (scored 0.5)
+  - the manifest reconstruction, including the count of subjects found only in the re-flagged rows
+  - the mel std comparison
+  - the split-drift leakage count
+  - the interpretation text
+- One more test recomputes every per-dataset metric from `per_dataset_predictions.csv` and checks that it equals the JSON.
+- black, isort, ruff and mypy pass.
+
+**Status:** fixed. The measurement is done; no retraining was involved.
+
+### T16: Checkpoint loading used unsafe pickle
+
+**What was wrong.** `load_checkpoint` in `models/shared/checkpoint.py` called `torch.load(..., weights_only=False)`. That runs full Python unpickling, so a tampered `.pt` file could run code as soon as it was loaded. Three of the models the app loads go through this function: the fine-tuned cough detector, the retrieval encoder (`cough_detector_best.pt`) and the Temporal Transformer. The disease head does not use this function. `frontend/resources.py` (`load_disease_classifier`) already loaded it with `torch.load(..., weights_only=True)`.
+
+**Why it mattered.** None of the real checkpoints needs the unsafe mode. Their contents are tensors, ints, floats, strings and dicts.
+
+**What changed.**
+- `models/shared/checkpoint.py`: a new helper, `torch_load_checkpoint`, tries `weights_only=True` first. If torch raises `pickle.UnpicklingError`, the helper logs a warning that names the file and the reason (for example `numpy.core.multiarray.scalar`), then loads the file again with `weights_only=False`. Torch raises that error when safe mode rejects an object, and also for some damaged files in the old non-zip format, so those files reach the fallback too. Other errors, such as a damaged zip archive, are raised unchanged. A missing file is caught earlier by `load_checkpoint`'s own existence check. `load_checkpoint` now uses this helper and takes a new keyword-only argument, `allow_unsafe_fallback`. It defaults to True, as the task asked. Its other arguments and its return value have not changed.
+- **Security limit.** A malicious file always contains an object that safe mode rejects. With the default `allow_unsafe_fallback=True`, such a file is still unpickled in full after the warning, and its code runs. A test shows this on purpose (`test_default_fallback_still_runs_pickled_code`). So the change reduces the risk and makes it visible in the log. It does not remove it. With `allow_unsafe_fallback=False` the file is refused and no pickled code runs (`test_strict_mode_does_not_run_pickled_code`).
+- `scripts/export_inference_weights.py` (new): writes `<name>_inference.pt`. That file holds only `model_state_dict` plus small metadata: epoch, metrics as floats, the source file name and a format tag. The Adam optimizer state is dropped. The script then checks the export:
+  - The exported file must load with `weights_only=True`. A failure is recorded in the report, not raised.
+  - Every state_dict tensor must be identical to the original.
+  - Two models are rebuilt, one from the original and one from the export, and run on 10 seeded random log-mel inputs. Their logits, embeddings and `encode()` features must agree under `torch.allclose`.
+  If any check fails, the script exits with status 1.
+- **Not changed:** the app still loads the same files. Nothing was added under `models/`.
+
+**How it was verified** (torch 2.5.1+cpu, numpy 1.26.4; all results are in `evaluation/checkpoint_loading_check.json`).
+- All four files in `models/checkpoints/` load with `weights_only=True`, and none needs the fallback.
+  - The three files that `load_checkpoint` can read (best, finetuned, temporal) also load with `allow_unsafe_fallback=False`.
+  - `disease_classifier_v1.pt` is a bare state_dict, so `load_checkpoint` cannot read it in either mode. The app and `backend/services/insight_service.py` load it directly with `weights_only=True`, and that works.
+- The export was run on the two cough checkpoints. Output went to a scratch folder only.
+  - finetuned: 130,858,098 B to 46,876,521 B
+  - best: 136,297,513 B to 46,875,782 B
+  - In both cases every tensor is identical, the export loads with `weights_only=True`, and the largest output difference on the 10 inputs is 0.0.
+- Tests in `tests/unit/test_checkpoint.py` (10 tests). They check that:
+  - a plain checkpoint loads in safe mode with no warning;
+  - a checkpoint with a numpy scalar falls back, and the warning names the file and the rejected global;
+  - the same file raises `UnpicklingError` when `load_checkpoint` is called with `allow_unsafe_fallback=False`;
+  - a harmless stand-in payload does not run in strict mode, but does run with the default fallback;
+  - a missing file raises `FileNotFoundError`;
+  - the export round trip passes;
+  - a corrupted export makes `verify_export` report mismatched tensors and logits, and makes the script exit with status 1;
+  - an export holding a numpy scalar fails only the safe-load check.
+- Result: 38 tests passed across `test_checkpoint.py` and four related test files. black, isort, ruff and mypy report no problems.
+
+**Status:** fixed, with the unsafe fallback on by default as the spec asks. For strict loading, pass `allow_unsafe_fallback=False`.
+
+### T17: Tests that reflect the system
+
+**What was wrong.** The suite did not check the deployed app at all: no test ran
+the Streamlit pages, and none put real audio through the real models and index.
+
+**What changed.**
+- `tests/_assets.py` skips a test, with a stated reason, when a checkpoint or
+  index file is missing or is a Git LFS pointer (smaller than 1 KB).
+- `tests/integration/test_app_boot.py` runs the home and Insights pages with
+  Streamlit's `AppTest`. It also clicks "Generate Demo Insight" and checks the
+  report is labelled "Simulated 30-day context" with evidence source
+  "illustrative".
+- `tests/integration/test_audio_report.py` puts a generated WAV and OGG through
+  the real cough detector, retrieval encoder, TurboVec index and disease head.
+  It checks 2 segments, a probability in [0, 1], TurboVec evidence with capped
+  scores, and 9 disease probabilities that sum to 1.
+- `tests/test_retrieval.py` gains a real-index smoke test (131,155 vectors,
+  sorted scores, valid IDs), skipped when the index is absent.
+- The spec's other unit tests (`test_app_inference`, `test_ratm_pipeline`,
+  `test_finetune_dataset`) were added in T05/T08/T13 and extended in the review.
+
+**How verified.** The full suite passes locally. It also passed in a fresh venv
+holding only `requirements-space.txt` plus pytest, which is what CI installs.
+
+### T18: CI that actually runs checks
+
+**What was wrong.** `huggingface_sync.yml` only pushed to the Space; nothing
+was checked first.
+
+**What changed.**
+- A `checks` job (Ubuntu, Python 3.11, ffmpeg/libsndfile) installs
+  `requirements-space.txt` plus pytest, ruff, black and isort, then runs
+  `ruff check .`, `black --check .`, `isort --check-only .` and `pytest -q`.
+  The linters are pinned to the versions the project uses, because the newest
+  black reformats one file differently.
+- `sync-to-hub` now `needs: checks`, and runs only on pushes to main.
+- Both jobs use `actions/checkout@v4` with `lfs: true`.
+- The pre-commit mypy hook now checks the project folders instead of `.`.
+- isort skips `datasets/`. Walking it made `isort .` take over 10 minutes; it
+  now takes about 8 seconds.
+
+**Caveats.** CI has not run yet, because nothing was pushed. Each run downloads
+the LFS checkpoints, which counts against GitHub's LFS bandwidth quota.
+`pipelines/ingestion/base_adapter.py` still has 5 SQLAlchemy typing errors from
+before this review; mypy is not part of CI.
+
+### T19: Make the documentation match the code and the evidence
+
+**What was wrong.** The README and docs described a system that does not exist and quoted numbers that no file in the repository supports.
+- They called PRISM "Production Ready", "proprietary" and "state-of-the-art". They said the models were "exported via TorchScript", but TorchScript is not used anywhere.
+- They claimed "16x compression" and "10-19% faster than FAISS". The measured compression is 7.9× (`evaluation/retrieval_verification.json`), and FAISS was never tested. `configs/retrieval.yaml` repeated the 16x figure and called TurboVec "Google's". `.env.example` had a FAISS section and a 44.1 kHz sample rate. `requirements.txt` pinned `faiss-cpu`, which no code imports.
+- They said retrieval used the `fc_embed` head of a single model, and that retrieval "grounds" predictions in "historical cases".
+- They listed Bronchitis and Pertussis as disease classes. Neither is one of the 9 `DISEASE_CLASSES`.
+- Doc 08 showed a test tree (`tests/e2e`, `tests/fixtures`) that does not exist.
+- Doc 06 listed endpoints that do not exist (`/embed`, `/memory`, `GET /insights`).
+- Doc 09 still described the Streamlit SDK.
+- Doc 11 showed a "FastAPI Inference" step that feeds the dashboard.
+- Doc 12 quoted "84.0% semantic coherence" from a run that was never saved.
+- Doc 13 had a per-epoch training table and a training time that are not in the repository.
+- Doc 03 ended with a duplicated tail containing a stray "ation```".
+
+**Why it mattered.** An examiner who checks any of these claims against the code or the JSON files would find they are false. That would undermine trust in the numbers that are real.
+
+**What changed** (README.md, docs/01–09, docs/technical_deep_dives/10–13, plus comment or value fixes in `configs/retrieval.yaml`, `.env.example` and `requirements.txt`):
+
+- **Wording.** The README now calls PRISM a research prototype, and its footer calls it an internship research prototype. Removed: TorchScript, "proprietary", "state-of-the-art", the FAISS speed claim and the duplicated tail.
+
+- **Two checkpoints.** Wherever the README and docs 01, 02, 03, 06, 07, 11 and 12 describe the models, they now state the actual setup:
+  - Retrieval uses L2-normalised `encode()` features of `cough_detector_best.pt`. The index was built from that checkpoint: re-encoding gives mean cosine 1.0000, against 0.949 for the fine-tuned checkpoint (`evaluation/index_provenance.json`).
+  - Cough detection and the disease head use `cough_detector_finetuned.pt`.
+  - `fc_embed` is not used.
+  - Doc 06 now documents that `POST /api/v1/insights/generate` takes two separate optional vectors: `retrieval_embedding` (best.pt, used for TurboVec) and `backbone_embedding` (finetuned.pt, used for the disease head).
+  - Doc 01 now says which loader each model uses. The cough detectors and the Temporal Transformer go through `models/shared/checkpoint.py`. The disease head is a plain `state_dict` loaded with `torch.load(weights_only=True)`.
+  - Doc 11's lifecycle diagram and summary table now show fine-tuning, disease-head training, the Streamlit app doing inference in-process on the Docker Space, and a local-only FastAPI backend.
+
+- **TurboVec.** The docs now describe it as an open-source implementation of Google Research's TurboQuant, not a Google product. They give:
+  - compression of about 8× (measured 7.9×, `evaluation/retrieval_verification.json`);
+  - the recall caveat from `evaluation/retrieval_geometry.json`: recall@1 of 0.52 against 0.99 for exact search, 37.5% overlap with the exact top 10, and 25% of returned scores above 1.0;
+  - ranking by similarity only, with no trajectory boosting.
+
+- **Synthetic Transformer.** Every description of the Temporal Transformer says it was trained only on synthetic data, and that the app runs it on a simulated history.
+
+- **Disease head.** The docs list the 9 real classes and say there is no held-out evaluation yet. They name the T14 scripts and `evaluation/disease_split.json`. No disease accuracy is quoted.
+
+- **Shortcut learning (T15).** The README and docs 03, 05, 08 and 12 now cite `evaluation/per_dataset_eval.json`:
+  - Its pooled results match `finetune_eval.json` `clean_test` exactly.
+  - ICBHI and Coswara each contain only one label in the test split, so their accuracy cannot separate cough detection from recognising the source.
+  - COUGHVID, the only source with both labels, gives AUC 0.8491, against 0.8801 pooled.
+  - A score that uses only the dataset name reaches AUC 0.6152.
+  - COUGHVID labels are COUGHVID's own automatic score, not human annotations.
+
+- **Invalid numbers.** `mic_test` and `original_on_mic` are marked invalid. The best.pt numbers are labelled as validation metrics.
+
+- **Rewrites.**
+  - Doc 08 now shows the real `tests/` tree, including the T14–T17 tests: `_assets.py`, the integration tests, and `test_disease_scripts`, `test_per_dataset_eval`, `test_checkpoint`, `test_resources` and `test_report_wiring`.
+  - Doc 06 lists only the real endpoints.
+  - Doc 09 describes the Docker SDK Space on port 7860.
+  - Doc 07 says ingestion lives in `pipelines/ingestion/`, adds `frontend/report.py` and corrects which `datasets/` files are committed.
+  - The docs now list M4A among the accepted upload formats.
+  - CI is described as the `checks` job added in T18 (ruff, black, isort and pytest, with pinned linters), which must pass before `sync-to-hub` runs.
+
+- **Unsourced numbers.** These were removed or replaced with saved ones. For example, "84% coherence" became the saved label-agreement table, and a file size measured with `ls` became the vector byte count in `evaluation/retrieval_verification.json`.
+
+**How it was verified.**
+- Every number in the docs was checked against its source: checkpoint metadata or one of the JSON files under `evaluation/` and `models/checkpoints/`.
+- A script checked that every relative link and backticked repository path exists. The only misses are context-relative names such as `api/insights.py` and branch names.
+- grep finds none of these anywhere in README.md or docs/: "Production Ready", "proprietary", "16x", "TorchScript" as a claim, Bronchitis, Pertussis, "PRISM Team", "historical cases" or `patient_embedding`. "84.0%" appears only in doc 12's sentence explaining why the figure was withdrawn.
+- git grep shows that `faiss` is imported nowhere before the pin was removed.
+- `configs/retrieval.yaml` still parses to the same values.
+- `pytest tests/unit/test_project_setup.py tests/unit/test_report_wiring.py` passes (9 tests).
+
+**Report changes.** The internship report (.docx) was not edited. The edits the student must make are listed under "Report changes".
+
+**Status:** fixed (docs). The report edits are the student's to make.
+
+## Report (.docx) changes for the student
+
+The internship report was not edited. Make these changes yourself:
+
+- Work Responsibilities, bullet 'Building a retrieval-augmented insight-generation engine (RATM) using a quantized vector store (TurboVec) to ground model predictions in similar historical cases.' -> 'Building a retrieval-augmented insight engine (RATM) that uses TurboVec, an open-source implementation of Google Research's TurboQuant, to show acoustically similar segments from public datasets next to the model outputs.'
+- Work Responsibilities, bullet 'Developing and exposing the complete pipeline through an asynchronous FastAPI backend and an interactive Streamlit clinical dashboard.' -> 'Building a Streamlit app that runs the full inference pipeline in-process, plus a separate FastAPI backend with retrieval and insight endpoints for local use.'
+- Work Responsibilities, 'Setting up an automated CI/CD deployment pipeline using GitHub Actions to deploy the system to Hugging Face Spaces.' -> add 'as a Docker SDK Space (port 7860), with ruff, black, isort and pytest run in a checks job that must pass before each sync'. The checks job is committed (T18).
+- 1.1 Overview, 'a retrieval-augmented engine that grounds every generated insight in acoustically similar historical cases' -> 'a retrieval engine that shows acoustically similar segments from public datasets as supporting context (retrieval is approximate; see 3.3)'. Also, after 'a temporal Transformer', add 'trained on synthetic data, because no real 30-day recordings are available'.
+- 1.3 Objectives, 'Design and train a Transformer-based model for 30-day trajectory classification' -> add 'on synthetic longitudinal data'.
+- 1.3 Objectives, 'Build a retrieval-augmented engine (RATM) to ground predictions in historical evidence.' -> 'Build a retrieval-augmented engine (RATM) that shows acoustically similar segments from public datasets alongside the predictions.'
+- 2.1 Architectural Overview, 'A user interacts with a Streamlit dashboard that communicates with a FastAPI backend; the backend routes requests to three cooperating engines' -> 'A user interacts with a Streamlit app that runs the audio, temporal and RATM engines in-process. A separate FastAPI backend exposes the retrieval and insight engines for local use. PostgreSQL holds ingestion metadata only; the deployed Space reads checkpoints and the TurboVec index from files.'
+- 2.2 Cough Detection CNN, retrieval description. Old: 'The network branches into two heads after global average pooling: a binary cough-classification head, and an embedding head producing a 512-dimensional, L2-normalized acoustic embedding used later for retrieval.' New: 'After global average pooling, the 512-D features (CoughDetector.encode()) feed a binary cough head; a projection head (fc_embed) also exists but is not used. Retrieval uses the L2-normalised encode() GAP features of cough_detector_best.pt, the checkpoint the TurboVec index was built from (re-encoding indexed segments reproduces the stored vectors with mean cosine 1.0000, against 0.949 for the fine-tuned checkpoint; evaluation/index_provenance.json). Cough detection and the disease head use the fine-tuned checkpoint cough_detector_finetuned.pt, whose L2-normalised encode() features are the disease-head input.'
+- 2.2, '...using a weighted sampler and weighted binary cross-entropy loss to address class imbalance' -> 'The original training used a weighted sampler and a pos_weight of n_neg/n_pos (about 0.55) together. Because coughs are the majority, this weight down-weights coughs again on batches the sampler has already balanced, which is consistent with the low recall. The policy is now configurable, defaulting to the sampler only, and a retrain is pending.'
+- 2.2, 'trained on 131,155 real audio segments' -> 'trained on segments from COUGHVID, Coswara and ICBHI; the retrieval index holds 131,155 segments (COUGHVID 116,933, ICBHI 7,934, Coswara 6,288; evaluation/retrieval_geometry.json)'. Add: 'All ICBHI segments are non-cough and all Coswara segments are cough, so part of the learned signal may be dataset identity. On the clean test split, COUGHVID, the only source with both labels, gives AUC 0.8491 against 0.8801 pooled (evaluation/per_dataset_eval.json).'
+- 2.2, 'a strict subject-level train/validation split' -> 'a subject-level train/validation/test split'.
+- 2.2 or 2.5 (new sentence, because the report never mentions the disease head): 'A 9-class disease head (Healthy, COVID-19, COPD, Asthma, Pneumonia, URTI, LRTI, Bronchiectasis, Bronchiolitis) with a gradient-reversal domain branch was trained on encode() features of the fine-tuned detector. A subject-level training and evaluation script now exists, but the retrain has not run yet, so no disease accuracy is reported.'
+- 2.3 Temporal Transformer: keep the synthetic-data statement. Add: 'In the app, the 30-day history is simulated (seeded from the patient ID) and labelled as simulated context, not as evidence about the uploaded audio.'
+- 2.4 RATM, 'TurboVec, a lightweight vector store applying 4-bit quantization to the 512-D acoustic embeddings' -> 'TurboVec, an open-source implementation of Google Research's TurboQuant method, which quantises the 131,155 L2-normalised encode() vectors of cough_detector_best.pt to 4 bits'.
+- 2.4, 'the Retriever queries TurboVec for the most similar historical cases' -> 'the Retriever queries TurboVec for the most acoustically similar segments from the public datasets'.
+- 2.4, 'a Memory Builder assembles the current trajectory, demographics, and retrieved cases' -> remove 'demographics' (neither the memory builder nor the index metadata holds demographic fields). Use: 'assembles the (simulated) trajectory statistics and the retrieved cases'.
+- 2.4, 'grounded in concrete retrieved evidence rather than an unexplained probability score' -> 'with the evidence source (TurboVec, illustrative or none) shown for each report. Retrieved cases are ranked by similarity only, with no trajectory boosting, and are acoustically similar segments, not confirmed diagnoses.'
+- 2.5 Backend, Dashboard and Technology Stack, 'I exposed the complete pipeline through a FastAPI backend (Retrieval and Insights routers, thread-safe model singletons) and built an interactive Streamlit dashboard' -> 'I built a Streamlit app that runs inference in-process and is deployed as a Docker SDK Space on Hugging Face (port 7860), plus a FastAPI backend (retrieval search/health and insight generate/demo endpoints, taking embeddings rather than audio) for local use'. In the stack list, 'PostgreSQL and SQLite for storage' -> 'PostgreSQL for ingestion metadata' (SQLite is not used).
+- 3.1 Development and Training Workflow, 'consumed locally by the evaluation script, the FastAPI inference endpoints, the embedding-extraction pipeline, and the Streamlit dashboard' -> 'consumed locally by the evaluation script, the embedding-extraction pipeline (cough_detector_best.pt) and the Streamlit app (cough_detector_finetuned.pt for detection and disease features, cough_detector_best.pt for retrieval queries)'. There is no FastAPI inference endpoint. Optional: change '6 GB' to 'several GB', because the size was never measured.
+- 3.2 Testing and Deployment, 'a GitHub Actions workflow triggered on pushes to the main branch ran linting and tests' -> 'a GitHub Actions workflow runs ruff, black, isort and pytest in a checks job (also on pull requests), and only if they pass does it fetch the LFS checkpoints and index and push to the Docker Space'. Also: 'integration tests for the API layer, keeping large model artifacts out of the regular test suite' -> 'integration tests for the API, the Streamlit pages (AppTest) and a full audio-to-report run with the real checkpoints and index; tests that need those files skip automatically when only Git LFS pointer files are present'. And 'where the Streamlit application rebuilds' -> 'where the Docker image is rebuilt'.
+- 3.3 Results, CNN. Old: 'evaluated on a held-out test split of the 131,155-segment dataset, achieved 74.2% accuracy, an AUC of 0.8786, an F1 score of 0.7663, precision of 0.9330, and recall of 0.6501'. These are validation metrics stored in cough_detector_best.pt (epoch 4). New: 'On the held-out clean test split, the fine-tuned detector achieved AUC 0.8801, accuracy 0.7461, F1 0.7691, precision 0.9325 and recall 0.6544 (models/checkpoints/finetune_eval.json, clean_test)'. Alternatively, keep the old numbers, labelled 'validation metrics of the base checkpoint'. Keep the 'conservative operating point' remark.
+- 3.3 Results, TurboVec. Old: 'approximately 7.9× compression ... while retaining 84.0% semantic coherence in retrieved neighbours — evidence that the CNN's embedding space ... is genuinely useful for grounding clinical insights in similar historical cases'. New: 'The 4-bit TurboVec index is about 8× smaller than the float32 vectors (measured 7.9×, evaluation/retrieval_verification.json), but it is lossy on these embeddings. With 200 stored rows as queries, it ranks the row itself first 52% of the time, against 99% for exact search, and 37.5% of its top 10 overlap the exact top 10 (evaluation/retrieval_geometry.json). Retrieved neighbours share the query's cough label 77.7% of the time against 54.4% by chance, but they also share its source dataset 92.3% of the time (80.4% by chance). This shows structure in the embedding space, not clinical similarity.' Remove the 84.0% figure: it has no saved source.
+- 3.3, scope-boundaries paragraph ('Two scope boundaries were disclosed...'): add (a) the disease head has no held-out evaluation yet (retrain pending); (b) the microphone-robustness numbers in finetune_eval.json (mic_test, original_on_mic) are invalid, because the test loader never applied the augmentation; (c) retrieval is approximate (recall figures above); (d) dataset and label are confounded: in the test split ICBHI is all non-cough and Coswara all cough, most disease classes come only from ICBHI, and a score that uses only the source-dataset name reaches AUC 0.6152, against 0.8801 for the model (evaluation/per_dataset_eval.json). If you use the older report file, its version of this paragraph mentions evaluating the 'architecturally complete' Disease Classification module; keep that sentence and say evaluation is pending.
+- Skills Learned, 'Handling class imbalance and overfitting through weighted sampling, weighted loss functions, and data augmentation' -> add 'including finding that combining a balanced sampler with pos_weight double-corrects the imbalance'.
+- Anywhere else the report says 'grounded in historical cases', 'historical evidence' or 'clinically similar cases', replace it with 'acoustically similar segments from public datasets'. The index metadata contains no diagnoses or outcomes.

@@ -4,173 +4,179 @@
 
 ## Patient Respiratory Intelligence System
 
-**Version:** 1.0
+**Version:** 1.0 (research prototype)
 **Document Type:** System Architecture Specification
 
 ---
 
 # 1. Purpose
 
-The purpose of this document is to define the overall architecture of the PRISM platform, identify its major software components, describe the interaction between modules, and establish a scalable foundation for future expansion.
+This document describes the architecture of the PRISM prototype: its major software components, how they interact, and what each output is based on.
 
-The architecture follows a modular design philosophy where each subsystem can be developed, tested, and upgraded independently. PRISM specializes in **Retrieval-Augmented Temporal Modeling (RATM)**, providing actionable clinical insights rather than simple black-box predictions.
+The design is modular so that each subsystem can be developed and tested separately. PRISM's approach is called **Retrieval-Augmented Temporal Modeling (RATM)**: the report shows retrieved similar cases and a (currently simulated) temporal context next to the model outputs, instead of a bare prediction.
 
 ---
 
 # 2. Architectural Principles
 
-The PRISM architecture is designed around five core principles:
-
 ## Modularity
-Every major subsystem functions independently. The Audio Processing, AI Models (Cough Detector, Temporal Transformer, Disease Classifier), Database, and Retrieval Engine are loosely coupled.
+The audio processing, models (Cough Detector, Disease Classifier, Temporal Transformer), database and retrieval engine are separate packages.
 
 ## Scalability
-The architecture supports processing large datasets of audio recordings, efficient vector search across millions of embeddings using TurboVec, and containerized deployment (e.g., Docker, Hugging Face Spaces).
+The current index holds 131,155 segment vectors. Retrieval is approximate (see Module 5); larger collections have not been tested. The app is containerised (Docker SDK Space on Hugging Face).
 
 ## Explainability
-The AI system produces interpretable outputs (Clinical Insights). Instead of just predicting a disease, it retrieves historical similar cases and provides a temporal trajectory to justify its assessments.
+The report shows which evidence each statement rests on: outputs computed from the uploaded audio, retrieved TurboVec cases (with subject IDs and approximate similarity), and simulated context, each labelled.
 
 ## Research Friendliness
-The platform allows rapid experimentation with new datasets, model checkpoints, and retrieval mechanisms.
+New datasets, checkpoints and retrieval settings can be swapped in through configuration files and checkpoint paths.
 
 ## Future Hardware Integration
-The software architecture separates ingestion from inference, allowing future edge microphones and environmental sensors to be integrated seamlessly.
+Ingestion is separate from inference, so other audio sources (e.g. edge microphones) could be added later.
 
 ---
 
 # 3. High-Level Architecture
 
 ```text
-                     User (Clinician/Researcher)
+                     User (Researcher)
                                │
                                ▼
-                    Streamlit Dashboard (Frontend)
-                               │
-                               ▼
-                      FastAPI Backend API
+              Streamlit app (Docker Space, port 7860)
+          runs inference in-process: frontend/inference.py
                                │
        ┌───────────────────────┼───────────────────────┐
        ▼                       ▼                       ▼
- Audio Engine          Temporal Engine          RATM Pipeline
-(Spectrograms)    (Trajectory Prediction)   (Retrieval & Insights)
+ Audio + Cough/Disease   Temporal Engine          RATM Pipeline
+ (finetuned.pt, head)  (simulated history,    (best.pt encoder +
+                        synthetic-trained       TurboVec retrieval
+                        Transformer)            + insight templates)
        │                       │                       │
        └───────────────────────┼───────────────────────┘
                                ▼
-                       Data Storage Layer
-                (PostgreSQL, TurboVec Index, Files)
+                      Files read at runtime
+          (.pt checkpoints, TurboVec index + metadata CSV)
+
+  Separate, for local use: FastAPI backend (retrieval + insight endpoints)
+  and PostgreSQL (ingestion metadata), started with docker compose.
 ```
 
 ---
 
 # 4. Major System Modules
 
-The PRISM platform consists of six primary modules reflecting Version 1.0 of the codebase.
-
 ---
 
 ## Module 1: Audio Processing Engine
 
-**Purpose:** Preprocess raw respiratory audio files into features suitable for deep learning models.
+**Purpose:** Turn raw respiratory audio into model inputs.
 
 **Workflow:**
-1. **Loader:** Loads WAV, MP3, FLAC, or OGG files.
-2. **Preprocessor:** Resamples audio (e.g., to 16kHz) and normalizes volume.
-3. **Segmenter:** Splits continuous audio into discrete segments (e.g., 3 seconds) with optional overlap.
-4. **Feature Generator:** Converts audio waveforms into Mel Spectrograms (using `librosa`) and Log-Mel features.
+1. **Loader:** soundfile first; librosa and then ffmpeg as fallbacks for formats soundfile cannot read (e.g. browser WebM/Opus, M4A).
+2. **Preprocessor:** resamples to 16 kHz mono.
+3. **Segmenter:** 3 s windows with 0.5 s overlap.
+4. **Feature Generator:** 128-band log-mel spectrogram (n_fft 2048, hop 512, 20–8000 Hz), then per-sample z-score.
 
 ---
 
 ## Module 2: Cough Detection Engine
 
-**Purpose:** Detect cough events from processed audio segments and extract deep acoustic embeddings.
+**Purpose:** Detect cough segments and provide acoustic features.
 
 **Architecture:**
-- **Model:** ResNet-18 CNN backbone.
-- **Input:** Mel Spectrograms.
+- **Model:** ResNet-18 with a 1-channel first convolution.
+- **Input:** log-mel spectrogram of one 3 s segment.
 - **Outputs:**
-  1. Cough Probability (Binary Classification).
-  2. 512-dimensional acoustic embedding (used for both disease classification and similar case retrieval).
+  1. Cough logit (sigmoid → probability). The app keeps the most cough-like segment.
+  2. `encode()`: 512-D global-average-pooled (GAP) features.
+
+Two checkpoints are used on that segment:
+- `cough_detector_finetuned.pt`: cough probability, and `F.normalize(encode(x))` for the disease head.
+- `cough_detector_best.pt` (retrieval-only encoder, `frontend/resources.py` `RETRIEVAL_ENCODER`): `F.normalize(encode(x))` as the TurboVec query, because the index was built from this checkpoint (`evaluation/index_provenance.json`).
+
+The `fc_embed` projection head is not used for either.
 
 ---
 
 ## Module 3: Temporal Intelligence Engine
 
-**Purpose:** Analyze how cough behavior changes over time to predict clinical trajectories.
+**Purpose:** Classify how cough statistics change over 30 days.
 
 **Architecture:**
-- **Model:** Temporal Transformer.
-- **Input:** 30-day temporal feature sequences (e.g., cough frequency, duration, intensity, nighttime ratio, inter-cough interval).
-- **Output:** Predicts one of four respiratory trajectories:
-  - `Stable`: Consistent cough pattern.
-  - `Improving`: Cough frequency decreasing.
-  - `Increasing`: Cough frequency rising.
-  - `Abnormal`: Irregular spikes detected.
+- **Model:** Temporal Transformer, **trained only on synthetic data** (`datasets/temporal/*.csv`, generated by `models/temporal_transformer/generate_temporal_data.py`).
+- **Input:** 30 days × 5 features (cough count, average duration, average intensity, night ratio, inter-cough interval).
+- **Output:** one of four trajectories:
+  - `Stable`: consistent cough pattern.
+  - `Improving`: cough frequency decreasing.
+  - `Increasing`: cough frequency rising.
+  - `Abnormal`: irregular spikes.
+
+PRISM has no real longitudinal recordings. In the app the 30-day history is simulated (seeded from the patient ID) and shown as "Simulated 30-day context"; it is not evidence about the uploaded audio.
 
 ---
 
 ## Module 4: Disease Classification Engine
 
-**Purpose:** Predict specific respiratory conditions based on acoustic signatures.
+**Purpose:** Estimate a probability for each respiratory condition from the acoustic features.
 
 **Architecture:**
-- **Model:** Disease Classifier Head (Multi-class classification).
-- **Input:** 512-dimensional embeddings generated by the Cough Detection Engine.
-- **Output:** Probability distribution across known respiratory diseases (e.g., Asthma, Bronchitis, Pneumonia, Pertussis).
+- **Model:** MLP head (`models/disease_classifier/classifier.py`), trained with a gradient-reversal domain branch (smartphone vs stethoscope) in `notebooks/PRISM_Disease_Classification.ipynb`.
+- **Input:** L2-normalised `encode()` features of `cough_detector_finetuned.pt`.
+- **Output:** probabilities over the 9 classes in `DISEASE_CLASSES`: Healthy, COVID-19, COPD, Asthma, Pneumonia, URTI, LRTI, Bronchiectasis, Bronchiolitis.
+- **Evaluation status:** the shipped head was trained on all labelled segments with no held-out split. T14 added a subject-level split (`evaluation/disease_split.json`), a training script and a held-out evaluation script; the retrain is pending a Colab run, so no disease accuracy is reported.
 
 ---
 
 ## Module 5: Retrieval-Augmented Temporal Modeling (RATM) Engine
 
-**Purpose:** Generate evidence-backed, human-readable clinical insights.
+**Purpose:** Attach evidence and a readable summary to the model outputs.
 
 **Components:**
-1. **TurboVec Vector Store:** A highly optimized semantic search engine storing historical patient embeddings and metadata.
-2. **Retrieval Engine:** Queries TurboVec to find the top-$K$ historical cases most acoustically and temporally similar to the current patient.
-3. **Memory Builder:** Assembles current patient stats, the predicted trajectory, and retrieved similar cases into a structured "Clinical Memory."
-4. **Insight Generator:** Applies deterministic rule-based templates to the Clinical Memory to generate a detailed clinical narrative, severity assessment, and specific observation alerts.
+1. **TurboVec Vector Store:** a 4-bit index (`retrieval/vector_store/cough_embeddings.tq`) of 131,155 L2-normalised `encode()` vectors from `cough_detector_best.pt`, with `index_metadata.csv` (segment, subject and recording IDs, mel path, `is_cough`). TurboVec is an open-source implementation of Google Research's TurboQuant method, not a Google product.
+2. **Retrieval Engine:** queries TurboVec, groups hits by subject, drops subjects below the similarity threshold and ranks the rest by similarity only. There is no trajectory boosting: the index has no longitudinal labels.
+3. **Memory Builder:** assembles patient statistics, the (simulated) trajectory and the retrieved cases into a structured "Clinical Memory".
+4. **Insight Generator:** deterministic rule-based templates turn the memory into a narrative, severity and observations. Each insight records its `evidence_source`: `turbovec`, `illustrative` (demo mode or no index) or `none`.
+
+**Retrieval caveat (measured).** The 4-bit index is lossy on these embeddings. In `evaluation/retrieval_geometry.json` (200 stored rows used as queries) TurboVec ranks the query row itself first 52% of the time (63.5% within the top 10), versus 99% for exact float32 search, and 37.5% of its top 10 overlap the exact top 10. 25% of returned scores exceeded 1.0; the app caps them at 1.0 and labels them approximate. Compression is about 8× (measured 7.9×, `evaluation/retrieval_verification.json`).
 
 ---
 
 ## Module 6: API and Visualization Layer
 
-**Backend API (FastAPI):**
-- Exposes RESTful endpoints for the RATM pipeline (`/api/v1/insights/generate` and `/api/v1/insights/demo`).
-- Manages singleton model instances for efficient inference.
+**Frontend (Streamlit), the deployed app:**
+- Upload (WAV, OGG, FLAC, MP3, WebM, M4A) or record audio, run inference in-process, and view the report.
+- Shows the evidence source, real subject IDs with approximate similarity, and a separately labelled simulated trajectory.
 
-**Frontend Dashboard (Streamlit):**
-- Provides interactive UI for audio recording, file uploading, and viewing AI-generated Clinical Assessment Reports.
-- Displays temporal trends and retrieved similar patient data.
+**Backend API (FastAPI), local use:**
+- `POST /api/v1/retrieval/search`, `GET /api/v1/retrieval/health`, `POST /api/v1/insights/generate`, `POST /api/v1/insights/demo` (see `docs/06_API_Design.md`). `/insights/generate` takes the two vectors separately: `retrieval_embedding` (from `cough_detector_best.pt`, for TurboVec) and `backbone_embedding` (from `cough_detector_finetuned.pt`, for the disease head).
 
 ---
 
 # 5. Data Flow Workflow
 
-1. **Ingestion:** User records or uploads audio via the Streamlit frontend.
-2. **Acoustic Analysis:** The audio is sent to the FastAPI backend, processed into spectrograms, and fed to the **Cough Detector (ResNet-18)**. Coughs are identified and a 512-D embedding is extracted.
-3. **Temporal Analysis:** (Requires 30 days of data or demo mode) The **Temporal Transformer** evaluates the longitudinal pattern and predicts a trajectory.
-4. **Disease Classification:** The embedding is passed to the **Disease Classifier** to predict underlying conditions.
-5. **Retrieval:** The embedding and trajectory are used by the **Retrieval Engine** to search the TurboVec index for similar historical cases.
-6. **Insight Generation:** The **Memory Builder** and **Insight Generator** synthesize all findings into a structured Clinical Insight Report.
-7. **Presentation:** The frontend renders the report, highlighting severity, observations, and trajectory probabilities.
+1. **Ingestion:** the user records or uploads audio in the Streamlit app.
+2. **Acoustic analysis:** the app segments the audio, computes log-mels and runs `cough_detector_finetuned.pt` on every segment; the most cough-like segment is kept.
+3. **Disease classification:** `F.normalize(finetuned.encode(x))` of that segment goes to the disease head.
+4. **Retrieval:** `F.normalize(best.encode(x))` of the same segment queries TurboVec; cases are ranked by similarity only.
+5. **Simulated temporal context:** a seeded 30-day history is classified by the synthetic-trained Temporal Transformer.
+6. **Insight generation:** the Memory Builder and Insight Generator produce the report and record the evidence source.
+7. **Presentation:** the report separates "from your audio" (cough, disease, retrieval) from "simulated" (trajectory).
 
 ---
 
 # 6. Data Storage Layer
 
-The architecture uses specific storage strategies for different data types.
-
-## Relational Database (PostgreSQL / SQLite)
-Managed via SQLAlchemy and Alembic migrations.
-- Stores Patient Metadata.
-- Stores Cough Event Logs and Temporal Statistics.
-- Stores System Configuration.
+## Relational Database (PostgreSQL)
+Managed via SQLAlchemy and Alembic, used by ingestion and feature extraction:
+- Datasets, subjects (with metadata) and recordings.
+- Not used by the deployed Space.
 
 ## Vector Store (TurboVec)
-- **Files:** `.tq` (TurboQuant index) and `.csv` metadata files.
-- Stores high-dimensional acoustic embeddings mapped to patient IDs for ultra-fast $K$-NN retrieval.
+- **Files:** `retrieval/vector_store/cough_embeddings.tq` (4-bit TurboQuant index) and `index_metadata.csv`, both in Git LFS.
+- Maps each of the 131,155 segment vectors to its subject and recording IDs.
 
-## File Storage (Local / Cloud)
-- Stores raw audio recordings, PyTorch model checkpoints (`.pt`), and serialized configurations.
+## File Storage
+- Raw audio and extracted features (`datasets/`, local only), PyTorch checkpoints (`models/checkpoints/*.pt`, Git LFS) and configuration files (`configs/`).
 
 ---
 
@@ -179,46 +185,42 @@ Managed via SQLAlchemy and Alembic migrations.
 - **AI/ML:** PyTorch, Torchaudio, Librosa, Scikit-learn, Pandas, NumPy.
 - **Backend:** FastAPI, Uvicorn, Pydantic, SQLAlchemy.
 - **Frontend:** Streamlit, Plotly.
-- **Vector Search:** TurboVec.
+- **Vector Search:** TurboVec (`turbovec`, pinned in `requirements-space.txt`).
 
 ---
 
 # 8. Future Architectural Evolution
 
-While Version 1.0 establishes a robust foundation, future iterations may include:
+## Real longitudinal data
+Replace the synthetic training data and simulated histories for the Temporal Transformer with real repeated recordings.
 
 ## Environmental Correlation Engine
-Integrating external APIs (AQI, Humidity, Temperature, Pollen) to correlate respiratory events with environmental triggers.
+Integrate external data (AQI, humidity, temperature, pollen) to correlate respiratory events with environmental triggers.
 
 ## Edge Device Layer
-Deploying quantized models to microcontrollers, wearables, or mobile devices for real-time offline cough detection.
+Deploy quantised models to mobile or wearable devices for offline cough detection.
 
 ## Healthcare Integration (EHR)
-Adding FHIR/HL7 compatibility to sync PRISM insights directly with hospital Electronic Health Records and clinical decision support systems.
+FHIR/HL7 compatibility would only make sense after clinical validation.
 
 ---
 
 # 9. Architectural Summary
 
-PRISM utilizes a highly specialized, layered AI architecture tailored for respiratory intelligence:
-
 ```text
-Presentation Layer       (Streamlit)
+Presentation Layer       (Streamlit, in-process inference)
           │
           ▼
-Application API Layer    (FastAPI)
+Acoustic Layer           (ResNet-18 finetuned.pt + Disease head; best.pt retrieval encoder)
           │
           ▼
-Acoustic Layer           (ResNet-18 + Librosa + Disease Classifier)
-          │
-          ▼
-Temporal Layer           (Temporal Transformer)
+Temporal Layer           (Temporal Transformer, synthetic-trained, simulated input)
           │
           ▼
 Retrieval Layer          (TurboVec + RATM Memory & Insight Generator)
           │
           ▼
-Data Storage Layer       (PostgreSQL, LFS Checkpoints)
+Storage                  (LFS checkpoints and index; PostgreSQL for ingestion)
 ```
 
-This architecture ensures that the project remains modular, scalable, explainable, and primed for advanced clinical research.
+The architecture is modular and every report section states what it is based on. It is a research prototype, not a clinically validated system.

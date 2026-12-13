@@ -32,12 +32,12 @@ The architecture prioritizes:
 PRISM uses a hybrid storage architecture tailored for V1.
 
 ## Relational Layer
-**Technology:** SQLite (Development) / PostgreSQL (Production) via SQLAlchemy
-**Purpose:** Store structured patient, dataset, and recording metadata.
+**Technology:** PostgreSQL via SQLAlchemy and Alembic (`database/connection.py`; local or Docker Compose)
+**Purpose:** Store structured dataset, subject and recording metadata for ingestion and feature extraction. The deployed Streamlit Space does not use the database.
 
 ## Vector Layer
-**Technology:** TurboVec (Google's TurboQuant) + CSV Metadata
-**Purpose:** Store 512-D acoustic embeddings and clinical metadata (age, gender, disease) for real-time similarity retrieval.
+**Technology:** TurboVec + CSV metadata. TurboVec is an open-source implementation of Google Research's TurboQuant method, not a Google product.
+**Purpose:** Store 512-D acoustic embeddings with segment, subject and recording IDs and the `is_cough` label for similarity retrieval. The metadata has no age, gender or diagnosis columns.
 
 ## File Storage Layer
 **Technology:** Local / Cloud Filesystem
@@ -47,7 +47,7 @@ PRISM uses a hybrid storage architecture tailored for V1.
 
 # 3. Core Relational Entities (Implemented in V1)
 
-The following entities are fully implemented in the `backend/database/models/` using SQLAlchemy.
+The following entities are implemented in `database/models/` (`dataset.py`, `subject.py`, `recording.py`) using SQLAlchemy.
 
 ---
 
@@ -113,21 +113,24 @@ Represents a single audio recording associated with a subject.
 
 The vector database stores semantic representations of the audio to power the RATM pipeline.
 
-**Technology:** TurboVec
-**Index:** `.tq` (TurboQuant quantized index)
-**Metadata:** `embeddings_metadata.csv`
+**Technology:** TurboVec, 4-bit quantisation
+**Index:** `retrieval/vector_store/cough_embeddings.tq` (Git LFS)
+**Metadata:** `retrieval/vector_store/index_metadata.csv` (Git LFS; same rows as `models/embeddings/embeddings_metadata.csv`). Columns: `embedding_idx`, `segment_id`, `subject_id`, `recording_id`, `mel_path`, `is_cough`.
 
-**Embedding Sources:**
-Extracted from the ResNet-18 Cough Detector's Global Average Pooling layer.
+**Embedding Source:**
+`encode()` output (global average pooling layer, 512-D) of `cough_detector_best.pt`, L2-normalised (`models/embeddings/extract_embeddings.py`). The app queries with the same checkpoint (`evaluation/index_provenance.json`). The disease head uses `encode()` features of a different checkpoint, `cough_detector_finetuned.pt`.
 
-**Embedding Dimension:**
-512 Dimensions
+**Size:**
+131,155 vectors × 512 dimensions. The index is about 8× smaller than the float32 vectors (measured 7.9×, `evaluation/retrieval_verification.json`).
 
 **Similarity Metric:**
-Cosine Similarity
+Cosine similarity (approximate, from the quantised index)
+
+**Accuracy caveat:**
+The 4-bit index is lossy on these embeddings: a stored row finds itself first 52% of the time (99% with exact float32 search), and 37.5% of its top 10 overlap the exact top 10 (`evaluation/retrieval_geometry.json`, 200 queries).
 
 **Purpose:**
-Retrieve historically similar patient cases based on acoustic signatures to ground the Clinical Insight Generator with evidence.
+Retrieve acoustically similar segments (and their subjects) from the public datasets and show them as evidence in the report.
 
 ---
 
@@ -176,4 +179,4 @@ Recording
 Filesystem (.wav)
 ```
 
-This architecture ensures V1 remains lightweight and performant, utilizing SQL for patient metadata and TurboVec for high-speed acoustic retrieval, while maintaining a clear roadmap for V2's deep longitudinal tracking.
+V1 stays lightweight: SQL holds ingestion metadata and TurboVec holds the compressed segment vectors for approximate retrieval. V2 would add the entities above for longitudinal tracking.

@@ -2,11 +2,13 @@
 # PRISM — Retrieval Configuration
 # ===========================
 
-# ---- TurboVec Vector Store (powered by Google's TurboQuant algorithm) ----
+# ---- TurboVec Vector Store (open-source implementation of Google Research's TurboQuant method; not a Google product) ----
+# Descriptive only: RetrievalEngine reads just the retrieval: section below. The index is
+# loaded from the fixed path retrieval/vector_store/cough_embeddings.tq (index_path is unused).
 vector_store:
   index_path: "./vector_store"
   index_type: "TurboQuant"  # TurboQuant with IdMapIndex for stable IDs
-  bit_width: 4              # 4-bit quantization (16x compression vs float32)
+  bit_width: 4              # 4-bit quantization (about 8x smaller than float32; measured 7.9x, evaluation/retrieval_verification.json)
   embedding_dimension: 512
   similarity_metric: "inner_product"  # TurboQuant uses inner product natively
 
