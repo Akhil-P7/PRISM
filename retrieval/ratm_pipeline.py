@@ -109,9 +109,8 @@ class RATMPipeline:
                 f"Loaded Temporal Transformer from {self._transformer_checkpoint}"
             )
         else:
-            logger.warning(
-                f"Transformer checkpoint not found: {self._transformer_checkpoint}. "
-                "Using randomly initialized model."
+            raise FileNotFoundError(
+                f"Transformer checkpoint missing: {self._transformer_checkpoint}"
             )
 
         model.eval()

@@ -237,6 +237,7 @@ def inject_sidebar_nav(current_page: str = "home"):
         unsafe_allow_html=True,
     )
 
-    st.sidebar.success("CNN Detector  ✓", icon="🟢")
-    st.sidebar.success("RATM Engine   ✓", icon="🟢")
-    st.sidebar.success("Classifier    ✓", icon="🟢")
+    from frontend.resources import resource_status
+
+    for name, (loaded, message) in resource_status().items():
+        (st.sidebar.success if loaded else st.sidebar.warning)(f"{name}: {message}")

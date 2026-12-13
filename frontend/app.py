@@ -5,7 +5,6 @@ Launch with:
     streamlit run frontend/app.py
 """
 
-import os
 import sys
 from pathlib import Path
 
@@ -16,6 +15,12 @@ if _PROJECT_ROOT not in sys.path:
 
 import streamlit as st  # noqa: E402
 
+from frontend.resources import (  # noqa: E402
+    ROOT,
+    repository_metrics,
+    resource_status,
+    usable_file,
+)
 from frontend.styles import inject_css, inject_sidebar_nav  # noqa: E402
 
 st.set_page_config(
@@ -42,8 +47,8 @@ def main():
         unsafe_allow_html=True,
     )
 
-    hero_path = "frontend/assets/hero.png"
-    if os.path.exists(hero_path):
+    hero_path = ROOT / "frontend/assets/hero.png"
+    if usable_file(hero_path):
         st.image(hero_path, use_container_width=True)
     else:
         # Fallback if image not found
@@ -52,15 +57,29 @@ def main():
     st.markdown("<br><br>", unsafe_allow_html=True)
 
     # ---- Overview Metrics ----
+    metrics = repository_metrics()
     col1, col2, col3, col4 = st.columns(4)
     with col1:
-        st.metric("Recordings Ingested", "12,408", "+142 this week")
+        st.metric(
+            "Segment metadata records",
+            (
+                f"{metrics['segments']:,}"
+                if metrics["segments"] is not None
+                else "Unavailable"
+            ),
+        )
     with col2:
-        st.metric("Cough Events Detected", "843,211", "+5.2k this week")
+        st.metric("Dataset adapters", str(metrics["adapters"]))
     with col3:
-        st.metric("Clinical Subjects", "1,842", "across 3 datasets")
+        st.metric("Synthetic trajectory classes", str(metrics["trajectory_classes"]))
     with col4:
-        st.metric("Model Confidence", "94.2%", "AUC on holdout set")
+        st.metric(
+            "Clean test AUC",
+            f"{metrics['auc']:.4f}" if metrics["auc"] is not None else "Unavailable",
+        )
+    st.caption(
+        "Sources: embeddings_metadata.csv; ingestion adapters; trajectory class definitions; finetune_eval.json (clean_test)."
+    )
 
     st.markdown(
         "<br><hr style='border-color: var(--prism-border);'><br>",
@@ -73,53 +92,13 @@ def main():
         unsafe_allow_html=True,
     )
 
-    status_cols = st.columns(5)
-
-    statuses = [
-        {
-            "name": "Audio Pipeline",
-            "status": "Operational",
-            "icon": "✓",
-            "color": "var(--severity-low)",
-        },
-        {
-            "name": "Cough Detection",
-            "status": "ResNet-18 Active",
-            "icon": "✓",
-            "color": "var(--severity-low)",
-        },
-        {
-            "name": "Temporal Intelligence",
-            "status": "Transformer Loaded",
-            "icon": "✓",
-            "color": "var(--severity-low)",
-        },
-        {
-            "name": "RATM Retrieval",
-            "status": "TurboVec Online",
-            "icon": "✓",
-            "color": "var(--severity-low)",
-        },
-        {
-            "name": "Disease Classifier",
-            "status": "9-Class Loaded",
-            "icon": "✓",
-            "color": "var(--severity-low)",
-        },
-    ]
-
-    for col, stat in zip(status_cols, statuses, strict=False):
+    statuses = resource_status()
+    for col, (name, (loaded, message)) in zip(
+        st.columns(len(statuses)), statuses.items(), strict=True
+    ):
         with col:
-            st.markdown(
-                f"""
-                <div style="background-color: var(--prism-card); border: 1px solid var(--prism-border); padding: 1rem; border-radius: 8px; text-align: center;">
-                    <div style="color: {stat['color']}; font-weight: bold; font-size: 1.2rem; margin-bottom: 0.5rem;">{stat['icon']}</div>
-                    <div style="font-weight: 600; font-size: 0.9rem;">{stat['name']}</div>
-                    <div style="font-size: 0.8rem; color: var(--prism-text-muted);">{stat['status']}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+            st.markdown(f"**{name}**")
+            (st.success if loaded else st.warning)(message)
 
     st.markdown("<br><br>", unsafe_allow_html=True)
 
@@ -145,7 +124,7 @@ def main():
             """
             <div class="prism-card" style="height: 100%;">
                 <h4 style="color: var(--prism-accent);">2. 🧠 AI Analysis</h4>
-                <p style="color: var(--prism-text-muted);">Analyze temporal patterns over a 30-day window. Retrieve similar historical cases from our vector database and predict the underlying respiratory condition.</p>
+                <p style="color: var(--prism-text-muted);">Explore simulated 30-day patterns with a Transformer trained on synthetic data. Compare audio embeddings with indexed segments and view exploratory disease scores.</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -155,7 +134,7 @@ def main():
             """
             <div class="prism-card" style="height: 100%;">
                 <h4 style="color: var(--prism-accent);">3. 📋 Clinical Report</h4>
-                <p style="color: var(--prism-text-muted);">Generate comprehensive, actionable clinical reports summarizing the patient's condition, trajectory, and severity alerts.</p>
+                <p style="color: var(--prism-text-muted);">Generate research reports separating audio measurements from simulated trajectory and severity.</p>
             </div>
             """,
             unsafe_allow_html=True,

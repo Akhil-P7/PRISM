@@ -28,12 +28,16 @@ if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
 import streamlit as st  # noqa: E402
-import torch  # noqa: E402
 
 from frontend.inference import (  # noqa: E402
     audio_to_mel,
     classify_audio,
     classify_disease,
+)
+from frontend.resources import (  # noqa: E402
+    load_cough_detector,
+    load_disease_classifier,
+    load_ratm_pipeline,
 )
 from frontend.styles import inject_css, inject_sidebar_nav  # noqa: E402
 
@@ -61,66 +65,6 @@ TRAJECTORY_INFO = {
 # ──────────────────────────────────────────────────────────────────
 # Cached model loading
 # ──────────────────────────────────────────────────────────────────
-
-
-@st.cache_resource
-def load_cough_detector():
-    """Load the CNN cough detector with checkpoint.
-    Prefers the fine-tuned mic-robust checkpoint if available,
-    falls back to the original training checkpoint.
-    """
-    import torch
-
-    from models.cough_detector.model import build_model
-    from models.shared.checkpoint import load_checkpoint
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = build_model(num_classes=1, pretrained=False, device=device)
-
-    checkpoints = [
-        os.path.join("models", "checkpoints", "cough_detector_finetuned.pt"),
-        os.path.join("models", "checkpoints", "cough_detector_best.pt"),
-    ]
-    loaded = False
-    for ckpt in checkpoints:
-        if os.path.exists(ckpt):
-            load_checkpoint(ckpt, model, device=device)
-            loaded = True
-            break
-
-    if not loaded:
-        st.sidebar.warning("No checkpoint found. Using untrained weights.")
-
-    model.eval()
-    return model, device
-
-
-@st.cache_resource
-def load_ratm_pipeline():
-    """Load the RATM pipeline."""
-    from retrieval.ratm_pipeline import RATMPipeline
-
-    return RATMPipeline(use_retrieval=False)
-
-
-@st.cache_resource
-def load_disease_classifier():
-    """Load and cache the disease classifier for embedding-based predictions."""
-    from models.disease_classifier.classifier import (
-        DISEASE_CLASSES,
-        DiseaseClassifierHead,
-    )
-
-    classifier = DiseaseClassifierHead(input_dim=512, num_classes=len(DISEASE_CLASSES))
-    ckpt_path = os.path.join("models", "checkpoints", "disease_classifier_v1.pt")
-
-    if os.path.exists(ckpt_path):
-        classifier.load_state_dict(
-            torch.load(ckpt_path, map_location="cpu", weights_only=True)
-        )
-
-    classifier.eval()
-    return classifier
 
 
 def generate_patient_id():

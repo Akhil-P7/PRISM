@@ -1,0 +1,26 @@
+{
+  "metrics": {
+    "segments": 131155,
+    "adapters": 3,
+    "auc": 0.8801,
+    "trajectory_classes": 4
+  },
+  "resources": {
+    "Cough detector": [
+      true,
+      "Loaded"
+    ],
+    "Disease classifier": [
+      true,
+      "Loaded"
+    ],
+    "Temporal Transformer (synthetic training)": [
+      true,
+      "Loaded"
+    ],
+    "TurboVec index": [
+      false,
+      "Not loaded"
+    ]
+  }
+}

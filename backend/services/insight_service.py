@@ -93,8 +93,10 @@ def _get_disease_classifier() -> DiseaseClassifierHead | None:
         else:
             logger.warning(
                 f"Disease classifier checkpoint not found: {_DISEASE_CKPT_PATH}. "
-                "Using randomly initialised weights."
+                "Disease predictions are unavailable."
             )
+
+            return None
 
         classifier.eval()
         _disease_classifier = classifier

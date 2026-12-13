@@ -126,3 +126,15 @@ the selected segment now supplies F.normalize(model.encode(x)) to the disease
 head and exposes backbone_embedding for retrieval. fc_embed is unused here.
 Verification: test_app_inference captures the actual head input and compares it
 to normalized encode() at atol=1e-6; post-commit app health is checked.
+
+### T06: Traceable metrics and real status
+
+Removed fabricated counters and AUC. The home page reads segment metadata and
+clean_test AUC from repository files and counts the actual adapters/classes.
+Shared cached resources report successful model loads or an explicit error;
+missing checkpoints cannot silently produce predictions from random weights.
+TurboVec says Not loaded until an index is loaded. LFS-pointer hero images are
+handled without trying to decode them. Files: frontend/resources.py, app.py,
+styles.py, pages/insights.py and retrieval/ratm_pipeline.py.
+Verification: forbidden-number search, resource status/metric JSON snapshot,
+and post-commit app startup. Browser/AppTest checks follow in T17.
