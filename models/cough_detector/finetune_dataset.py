@@ -47,49 +47,52 @@ class FastMicAugment:
     def __init__(self, p=0.8):
         self.p = p
 
-    def __call__(self, mel: np.ndarray) -> np.ndarray:
+    def __call__(self, mel: np.ndarray, *, seed: int | None = None) -> np.ndarray:
         import random
 
         from scipy import signal as scipy_signal
 
-        if random.random() > self.p:
+        rng = random.Random(seed) if seed is not None else random
+        noise_rng = np.random.default_rng(seed) if seed is not None else np.random
+
+        if rng.random() > self.p:
             return mel
         result = mel.copy()
 
         # 1. Background noise (additive noise on spectrogram)
-        if random.random() < 0.7:
-            snr = random.uniform(5, 25)
-            noise = np.random.randn(*result.shape).astype(np.float32)
+        if rng.random() < 0.7:
+            snr = rng.uniform(5, 25)
+            noise = noise_rng.standard_normal(result.shape).astype(np.float32)
             noise_scale = np.std(result) / (10 ** (snr / 20) + 1e-8)
             result = result + noise * noise_scale
 
         # 2. Gain jitter (scale spectrogram)
-        if random.random() < 0.6:
-            gain_db = random.uniform(-12, 6)
+        if rng.random() < 0.6:
+            gain_db = rng.uniform(-12, 6)
             result = result + gain_db
 
         # 3. Bandpass filter (attenuate high/low freq bands)
-        if random.random() < 0.4:
+        if rng.random() < 0.4:
             n_mels = result.shape[0]
-            low_cut = random.randint(5, 20)
-            high_cut = random.randint(n_mels - 25, n_mels - 5)
+            low_cut = rng.randint(5, 20)
+            high_cut = rng.randint(n_mels - 25, n_mels - 5)
             fade = np.ones(n_mels, dtype=np.float32)
             fade[:low_cut] = np.linspace(0.1, 1.0, low_cut)
             fade[high_cut:] = np.linspace(1.0, 0.1, n_mels - high_cut)
             result = result * fade[:, np.newaxis]
 
         # 4. Reverb (blur along time axis)
-        if random.random() < 0.5:
-            kernel_len = random.randint(3, 8)
-            decay = np.exp(-np.arange(kernel_len) * random.uniform(0.3, 1.0))
+        if rng.random() < 0.5:
+            kernel_len = rng.randint(3, 8)
+            decay = np.exp(-np.arange(kernel_len) * rng.uniform(0.3, 1.0))
             decay = decay / decay.sum()
             for i in range(result.shape[0]):
                 result[i] = np.convolve(result[i], decay, mode="same")
 
         # 5. Codec simulation (downsample + upsample along time)
-        if random.random() < 0.3:
+        if rng.random() < 0.3:
             t = result.shape[1]
-            factor = random.choice([2, 3, 4])
+            factor = rng.choice([2, 3, 4])
             down = scipy_signal.resample(result, t // factor, axis=1)
             result = scipy_signal.resample(down, t, axis=1)
 
@@ -114,10 +117,13 @@ class FineTuneDataset(Dataset):
         features_dir: str | Path,
         split: Literal["train", "val", "test"] = "train",
         augment_prob: float = 0.8,
+        augment_splits: tuple[str, ...] = ("train",),
+        augmentation_seed: int = 42,
     ) -> None:
         self.df = df.reset_index(drop=True)
         self.features_dir = Path(features_dir)
         self.split = split
+        self.augmentation_seed = augmentation_seed
 
         # Standard normalization (always applied)
         self.normalize = Normalize()
@@ -125,8 +131,9 @@ class FineTuneDataset(Dataset):
         # Fast spectrogram-domain mic augmentation (train only)
         self.mic_augment: FastMicAugment | None = None
         self.spec_augment: SpecAugment | None = None
-        if split == "train":
+        if split in augment_splits:
             self.mic_augment = FastMicAugment(p=augment_prob)
+        if split == "train":
             self.spec_augment = SpecAugment()
 
     def __len__(self) -> int:
@@ -141,7 +148,10 @@ class FineTuneDataset(Dataset):
 
         # 2. Apply fast spectrogram-domain mic augmentation
         if self.mic_augment is not None:
-            mel = self.mic_augment(mel)
+            mel = self.mic_augment(
+                mel,
+                seed=None if self.split == "train" else self.augmentation_seed + idx,
+            )
 
         # 3. To tensor
         mel_tensor = torch.from_numpy(mel).float().unsqueeze(0)  # (1, 128, T)
@@ -204,6 +214,7 @@ def create_finetune_loaders(
     augment_prob: float = 0.8,
     pin_memory: bool = True,
     imbalance: str = "sampler",
+    augment_splits: tuple[str, ...] = ("train",),
 ) -> dict[str, DataLoader]:
     """
     Create train/val/test DataLoaders with mic augmentation for fine-tuning.
@@ -229,6 +240,8 @@ def create_finetune_loaders(
             features_dir=features_dir,
             split=split_name,  # type: ignore[arg-type]
             augment_prob=augment_prob,
+            augment_splits=augment_splits,
+            augmentation_seed=seed,
         )
 
         sampler = None

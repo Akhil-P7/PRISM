@@ -196,3 +196,14 @@ use it for both selection and early stopping, and save its value in checkpoint
 metadata. Nonfinite monitored values cannot become best. Verification: opposing
 AUC/loss and nonfinite-value unit tests; no training performed. Colab cells 2/3
 in RETRAIN_NOTES.md generate newly selected checkpoints in a separate directory.
+
+### T13: Actually augment the mic test split
+
+FineTuneDataset only augmented training, so the old mic_test numbers were clean
+test measurements and are invalid as microphone-robustness evidence. Added
+augment_splits (default train) and deterministic per-index evaluation seeds;
+SpecAugment remains training-only. No global random state is changed for test
+samples. Added evaluation/mic_robustness_eval.py to write fresh results separately.
+Verification: tiny real NPY fixtures differ between clean/augmented test datasets,
+repeat exactly, retain labels, and never use test-time SpecAugment. Old JSON is
+untouched. Run Colab cell 4 for replacement metrics; evaluation pending.

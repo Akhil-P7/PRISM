@@ -75,3 +75,17 @@ best = FineTuneTrainer(model, loaders['train'], loaders['val'], torch.device('cu
 Checkpoint selection and early stopping both use val_auc (maximize) by default.
 Metadata stores the monitor name, mode, value and imbalance policy. Architecture,
 learning rates, batch sizes, epoch limits and freeze schedule retain their defaults.
+
+## Cell 4: corrected mic robustness evaluation (T13)
+
+```python
+subprocess.run([sys.executable, '-m', 'evaluation.mic_robustness_eval',
+    '--checkpoint', str(OUTPUT / 'cough_detector_finetuned.pt'),
+    '--manifest', str(MANIFEST), '--features-dir', str(FEATURES),
+    '--output', str(ROOT / 'evaluation' / 'mic_robustness_eval.json')], check=True)
+```
+
+The old `models/checkpoints/finetune_eval.json` mic_test entry is invalid as an
+augmented-test measurement; it used clean samples. It is preserved for audit.
+FastMicAugment is spectrogram-domain simulation, not proof of real microphone
+robustness. Test samples use deterministic per-index seeds and no SpecAugment.
