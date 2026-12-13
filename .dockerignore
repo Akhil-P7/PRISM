@@ -1,0 +1,27 @@
+# Keep the Space image to what the Streamlit app needs at runtime.
+# The app reads: frontend/, retrieval/ (incl. vector_store index + metadata),
+# models/ (code, checkpoints, finetune_eval.json, embeddings_metadata.csv),
+# pipelines/ingestion/, configs/, datasets/temporal/, .streamlit/.
+
+.git
+.github
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Training data (not used at inference; large and gitignored locally)
+datasets/raw
+datasets/processed
+datasets/features
+
+# Development material
+notebooks
+docs
+diagrams
+tests
+*.zip
+*.docx

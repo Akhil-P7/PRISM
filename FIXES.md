@@ -2,13 +2,22 @@
 
 ## Status
 
-The user authorized continuation after the baseline mismatch. Work proceeds on
-`fix/viva-review`; local retrieval imports pass because ignored files exist.
-Checkpoints and the existing untracked `diagrams/` folder remain untouched.
+All work is on the branch `fix/viva-review`. No `.pt` checkpoint was changed,
+and the untracked `diagrams/` folder was left alone. T01–T13 were first done by
+one coding agent; a second agent then reviewed them and added the follow-ups
+marked "Review follow-up" below.
+
+**What the per-commit "health check" proved.** `/_stcore/health` only shows the
+Streamlit server process started. Streamlit does not run the page script until a
+browser connects, so that check could not catch an import error or a crash in
+`frontend/app.py`. From the review onward, `scripts/check_app_start.py` also runs
+both pages with Streamlit's `AppTest` in a fresh interpreter with the project root
+removed from `sys.path`, and records the result in `evaluation/boot_checks.json`
+(`apptest_passed`).
 
 ## Baseline
 
-Date: 2026-12-13 (Asia/Calcutta). Commands ran through Git Bash. Python checks used `.venv/Scripts/python`, Python 3.11.15. Execution outside the sandbox was necessary to access the environment's base interpreter. System Python 3.14 lacks fastapi and pytest and is outside the project's declared Python range.
+Date: 2026-12-13 (Asia/Calcutta). Commands ran through Git Bash. Python checks used `.venv/Scripts/python`, Python 3.11.15 (system Python 3.14 lacks fastapi and pytest and is outside the project's declared Python range).
 
 ### git status
 
@@ -90,26 +99,44 @@ The root Dockerfile launched the backend instead of the Streamlit app. Preserved
 it as Dockerfile.local and updated Compose to use that file. The root image now
 uses Python 3.11, an unprivileged user and port 7860. README declares Docker SDK.
 The slim requirements file is supplied by T02. Verification: static Docker/README
-checks and a Streamlit health check after the task commit (see evaluation/).
+checks and a Streamlit server health check after the task commit
+(evaluation/boot_checks.json).
+
+Review follow-up: there was no `.dockerignore`, so `COPY . .` would put `.venv/`,
+training data, notebooks and docs into a locally built image. Added one that keeps
+only what the app reads at runtime. The boot check now also executes both pages
+(see Status). Docker was not run on this laptop, so the image itself is unverified.
 
 ### T02: Slim CPU runtime
 
 The full development freeze pulled notebook, database and training packages into
 the Space. Added requirements-space.txt with the requested CPU torch/torchvision,
 Streamlit, Starlette and Uvicorn pins plus imports needed by inference and tests.
-Verification: dependency resolution check and post-commit health check. Full
-container validation is recorded in final verification if Docker is available.
+Verification: the first check (evaluation/runtime_dependencies.txt) was a
+Windows dry-run against the already-installed venv, which says little about the
+Space. Review follow-up: `pip install --dry-run --ignore-installed` for Linux
+x86_64 / CPython 3.11 wheels resolves all 86 packages with every pin honoured
+(evaluation/space_dependency_resolution.json). This is resolution only; nothing was
+installed or imported on Linux. Unpinned sub-dependencies may still differ from
+the versions tested locally.
 
-Commit-hook note: the initial mypy hook examined untracked diagrams and failed.
-A separate project-directory check also found pre-existing typing issues in the
-old disease evaluator and ingestion adapter. Only this hook is skipped until
-T18 resolves its scope; formatting and other commit hooks remain enabled.
+Commit-hook note: the mypy hook runs `mypy .`, which also checks the untracked
+`diagrams/` folder, and 6 type errors already existed on `main` (ingestion base
+adapter, old disease evaluator). The hook was therefore skipped for every commit
+from T02 onward; formatting and lint hooks stayed on. While it was skipped, later
+commits added 9 new type errors (tests and evaluation/verify_retrieval.py). The
+review fixed those 9; T18 narrows the hook scope.
 
 ### T03: Frontend import path
 
 Direct Streamlit execution could not find the frontend package. frontend/app.py
 now inserts its resolved project root before importing frontend.styles.
-Verification: import ordering inspection and post-commit Streamlit health check.
+Verification: import ordering inspection. The original health check could not
+prove this fix: the local venv adds the repo root to `sys.path` through an
+editable-install `.pth` file, so the bug cannot happen locally. Review follow-up:
+the boot check now strips the repo root from `sys.path` before running the pages.
+A copy of app.py without the insert fails that check with
+`No module named 'frontend'`; the real app.py passes.
 
 ### T04: Track nested vector-store source
 

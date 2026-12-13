@@ -13,7 +13,7 @@ from models.shared.training_policy import CheckpointMonitor, loss_pos_weight
 )
 def test_imbalance_policy(mode, weighted, expected):
     dataset = TensorDataset(torch.zeros(3, 1), torch.tensor([0, 1, 1]))
-    dataset.pos_weight = 0.5
+    dataset.pos_weight = 0.5  # type: ignore[attr-defined]  # real datasets expose it
     sampler = WeightedRandomSampler([1.0, 0.5, 0.5], 3) if weighted else None
     loader = DataLoader(dataset, sampler=sampler)
     assert loss_pos_weight(loader, mode) == expected

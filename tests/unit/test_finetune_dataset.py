@@ -1,6 +1,7 @@
 """Mic evaluation must change samples reproducibly without SpecAugment."""
 
 import random
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -26,14 +27,14 @@ def test_test_augmentation_is_real_and_repeatable(tmp_path):
         augmentation_seed=42,
     )
     state = random.getstate()
-    np_state = np.random.get_state()
+    np_state = cast(tuple, np.random.get_state())
     tensor, label = augmented[0]
     assert not torch.allclose(clean[0][0], tensor)
     torch.testing.assert_close(augmented[0][0], tensor, atol=0, rtol=0)
     assert label == clean[0][1]
     assert augmented.spec_augment is None
     assert random.getstate() == state
-    np.testing.assert_array_equal(np.random.get_state()[1], np_state[1])
+    np.testing.assert_array_equal(cast(tuple, np.random.get_state())[1], np_state[1])
 
 
 def test_loader_forwards_requested_augmentation_splits(tmp_path):
@@ -61,7 +62,11 @@ def test_loader_forwards_requested_augmentation_splits(tmp_path):
         augment_prob=1.0,
         augment_splits=("test",),
     )
-    assert loaders["test"].dataset.mic_augment is not None
-    assert loaders["test"].dataset.spec_augment is None
-    assert loaders["val"].dataset.mic_augment is None
-    assert loaders["train"].dataset.mic_augment is None
+    test_ds, val_ds, train_ds = (
+        cast(FineTuneDataset, loaders[name].dataset)
+        for name in ("test", "val", "train")
+    )
+    assert test_ds.mic_augment is not None
+    assert test_ds.spec_augment is None
+    assert val_ds.mic_augment is None
+    assert train_ds.mic_augment is None

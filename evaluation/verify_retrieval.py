@@ -4,6 +4,7 @@ import io
 import json
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import soundfile as sf
@@ -17,7 +18,7 @@ from retrieval.ratm_pipeline import generate_simulated_stats
 def main():
     matrix_path = Path("models/embeddings/embeddings_matrix.npy")
     index_path = Path("retrieval/vector_store/cough_embeddings.tq")
-    results = {"self_queries": [], "audio_queries": []}
+    results: dict[str, Any] = {"self_queries": [], "audio_queries": []}
     if matrix_path.exists():
         matrix = np.load(matrix_path, mmap_mode="r")
         results["compression"] = {

@@ -1,0 +1,195 @@
+{
+  "T01": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T02": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T03": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T04": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T05": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T06": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T07": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T08": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T09": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T10": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T11": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T12": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T13": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ]
+  },
+  "T03-review": {
+    "health": "ok",
+    "command": [
+      "streamlit",
+      "run",
+      "frontend/app.py",
+      "--server.port=7860",
+      "--server.address=0.0.0.0",
+      "--server.headless=true",
+      "--server.enableXsrfProtection=false",
+      "--browser.gatherUsageStats=false"
+    ],
+    "apptest_without_project_root_on_path": {
+      "frontend/app.py": {
+        "exceptions": [],
+        "errors": []
+      },
+      "frontend/pages/insights.py": {
+        "exceptions": [],
+        "errors": []
+      }
+    },
+    "apptest_passed": true
+  }
+}
