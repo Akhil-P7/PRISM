@@ -28,6 +28,7 @@ cough_detector:
   early_stopping_patience: 7
   optimizer: "adam"
   loss_function: "binary_cross_entropy"
+  monitor: val_auc  # val_auc (maximize) | val_loss (minimize)
   imbalance: sampler  # sampler | pos_weight | both; sampler always forces loss weight to 1
   scheduler:
     type: "cosine_annealing"

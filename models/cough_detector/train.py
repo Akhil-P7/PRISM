@@ -4,7 +4,7 @@ PRISM Models — Cough Detector Training Loop
 Full training loop with:
 - BCEWithLogitsLoss (class-weight aware)
 - Adam optimizer + CosineAnnealingLR scheduler
-- Early stopping on validation loss
+- Early stopping on the configured validation monitor
 - Per-epoch metric tracking (AUC, F1, accuracy)
 - Checkpoint saving for best model
 - Rich progress bars and summary tables
@@ -32,7 +32,7 @@ from torch.utils.data import DataLoader
 
 from models.shared.checkpoint import save_checkpoint
 from models.shared.metrics import MetricTracker
-from models.shared.training_policy import loss_pos_weight
+from models.shared.training_policy import CheckpointMonitor, loss_pos_weight
 
 console = Console()
 
@@ -84,7 +84,7 @@ class Trainer:
 
         # Early stopping
         self.patience = config.get("early_stopping_patience", 7)
-        self.best_val_loss = float("inf")
+        self.monitor = CheckpointMonitor(config.get("monitor", "val_auc"))
         self.epochs_without_improvement = 0
 
         # Checkpoint path
@@ -194,8 +194,7 @@ class Trainer:
                 )
 
                 # Early stopping check
-                if val_metrics["loss"] < self.best_val_loss:
-                    self.best_val_loss = val_metrics["loss"]
+                if self.monitor.improved(val_metrics):
                     self.epochs_without_improvement = 0
                     best_metrics = val_metrics.copy()
 
@@ -206,6 +205,7 @@ class Trainer:
                         epoch=epoch,
                         metrics=val_metrics,
                         path=self.checkpoint_path,
+                        extra={**self.monitor.metadata(), "imbalance": self.imbalance},
                     )
                 else:
                     self.epochs_without_improvement += 1

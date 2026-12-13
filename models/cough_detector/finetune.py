@@ -49,7 +49,7 @@ from models.cough_detector.finetune_dataset import create_finetune_loaders
 from models.cough_detector.model import CoughDetector, build_model
 from models.shared.checkpoint import load_checkpoint, save_checkpoint
 from models.shared.metrics import MetricTracker
-from models.shared.training_policy import loss_pos_weight
+from models.shared.training_policy import CheckpointMonitor, loss_pos_weight
 
 console = Console()
 
@@ -111,6 +111,7 @@ class FineTuneTrainer:
         patience: int = 5,
         checkpoint_path: str | Path = "models/checkpoints/cough_detector_finetuned.pt",
         imbalance: str = "sampler",
+        monitor: str = "val_auc",
     ) -> None:
         self.model = model
         self.train_loader = train_loader
@@ -141,7 +142,7 @@ class FineTuneTrainer:
         )
 
         # Early stopping
-        self.best_val_loss = float("inf")
+        self.monitor = CheckpointMonitor(monitor)
         self.epochs_without_improvement = 0
 
     def _train_one_epoch(self) -> dict[str, float]:
@@ -271,8 +272,7 @@ class FineTuneTrainer:
                 )
 
                 # Early stopping check
-                if val_metrics["loss"] < self.best_val_loss:
-                    self.best_val_loss = val_metrics["loss"]
+                if self.monitor.improved(val_metrics):
                     self.epochs_without_improvement = 0
                     best_metrics = val_metrics.copy()
 
@@ -282,6 +282,7 @@ class FineTuneTrainer:
                         epoch=epoch,
                         metrics=val_metrics,
                         path=self.checkpoint_path,
+                        extra={**self.monitor.metadata(), "imbalance": self.imbalance},
                     )
                 else:
                     self.epochs_without_improvement += 1
@@ -374,6 +375,11 @@ def main() -> None:
         choices=("sampler", "pos_weight", "both"),
         default=cough_config.get("imbalance", "sampler"),
     )
+    parser.add_argument(
+        "--monitor",
+        choices=("val_auc", "val_loss"),
+        default=cough_config.get("monitor", "val_auc"),
+    )
     parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--freeze-epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=64)
@@ -456,6 +462,7 @@ def main() -> None:
             freeze_epochs=args.freeze_epochs,
             patience=args.patience,
             imbalance=args.imbalance,
+            monitor=args.monitor,
         )
         best = trainer.train()
 

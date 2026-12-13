@@ -55,3 +55,23 @@ the sampler. For the requested `both` compatibility setting, sampling still take
 precedence and logs that the loss weight is 1.0, preventing double correction.
 Do not substitute these weights into the app until evaluation is complete;
 rebuild the embedding index and disease head if the backbone changes.
+
+## Cell 3: fine-tune with the same corrected policy (T11/T12)
+
+```python
+from models.cough_detector.finetune_dataset import create_finetune_loaders
+from models.cough_detector.finetune import FineTuneTrainer
+from models.shared.checkpoint import load_checkpoint
+model = build_model(pretrained=False, device=torch.device('cuda'))
+load_checkpoint(OUTPUT / 'cough_detector_best.pt', model, device=torch.device('cuda'))
+loaders = create_finetune_loaders(manifest_path=MANIFEST, features_dir=FEATURES,
+    batch_size=64, num_workers=0, seed=42, imbalance=cfg['imbalance'])
+best = FineTuneTrainer(model, loaders['train'], loaders['val'], torch.device('cuda'),
+    checkpoint_path=OUTPUT / 'cough_detector_finetuned.pt',
+    imbalance=cfg['imbalance'], monitor=cfg['monitor']).train()
+(ROOT / 'evaluation' / 'retrained_finetune_validation.json').write_text(json.dumps(best, indent=2))
+```
+
+Checkpoint selection and early stopping both use val_auc (maximize) by default.
+Metadata stores the monitor name, mode, value and imbalance policy. Architecture,
+learning rates, batch sizes, epoch limits and freeze schedule retain their defaults.

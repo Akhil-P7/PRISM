@@ -187,3 +187,12 @@ when sampling, with an explicit warning, following the no-double-correction rule
 Files: configs/training.yaml, cough dataset/train/CLI files, shared/training_policy.py.
 Verification: policy and mismatched-loader tests, without training. Run cells 1/2
 in notebooks/RETRAIN_NOTES.md on Colab; existing checkpoints remain unchanged.
+
+### T12: Select checkpoints using the primary metric ? code fixed, retrain pending
+
+Training selected lower validation loss even when AUC worsened. Base and
+fine-tuning trainers now share a val_auc/max default monitor (or val_loss/min),
+use it for both selection and early stopping, and save its value in checkpoint
+metadata. Nonfinite monitored values cannot become best. Verification: opposing
+AUC/loss and nonfinite-value unit tests; no training performed. Colab cells 2/3
+in RETRAIN_NOTES.md generate newly selected checkpoints in a separate directory.

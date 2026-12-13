@@ -4,7 +4,7 @@ import pytest
 import torch
 from torch.utils.data import DataLoader, TensorDataset, WeightedRandomSampler
 
-from models.shared.training_policy import loss_pos_weight
+from models.shared.training_policy import CheckpointMonitor, loss_pos_weight
 
 
 @pytest.mark.parametrize(
@@ -23,3 +23,23 @@ def test_mismatched_loader_is_rejected():
     loader = DataLoader(TensorDataset(torch.zeros(3, 1)))
     with pytest.raises(ValueError, match="does not match"):
         loss_pos_weight(loader, "sampler")
+
+
+def test_auc_monitor_ignores_improving_loss_when_auc_worsens():
+    monitor = CheckpointMonitor()
+    assert monitor.improved({"auc": 0.8, "loss": 0.5})
+    assert not monitor.improved({"auc": 0.7, "loss": 0.4})
+    assert monitor.improved({"auc": 0.9, "loss": 0.6})
+    assert monitor.metadata() == {
+        "monitor": "val_auc",
+        "monitor_mode": "max",
+        "monitored_value": 0.9,
+    }
+
+
+def test_loss_monitor_and_nonfinite_values():
+    monitor = CheckpointMonitor("val_loss")
+    assert monitor.improved({"loss": 0.5})
+    assert not monitor.improved({"loss": float("nan")})
+    assert not monitor.improved({"loss": 0.6})
+    assert monitor.improved({"loss": 0.4})
