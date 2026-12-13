@@ -28,13 +28,26 @@ class InsightRequest(BaseModel):
             "avg_intensity, night_ratio, inter_cough_interval."
         ),
     )
-    patient_embedding: list[float] | None = Field(
+    # Two embeddings because the TurboVec index and the disease head were built
+    # from different checkpoints (evaluation/index_provenance.json).
+    retrieval_embedding: list[float] | None = Field(
         default=None,
         min_length=512,
         max_length=512,
         description=(
-            "Optional 512-dim CNN embedding for similar case retrieval. "
-            "If omitted, retrieval is skipped."
+            "Optional L2-normalised encode() vector from cough_detector_best.pt "
+            "(the checkpoint the TurboVec index was built from), used only for "
+            "similar-case retrieval. If omitted, retrieval is skipped."
+        ),
+    )
+    backbone_embedding: list[float] | None = Field(
+        default=None,
+        min_length=512,
+        max_length=512,
+        description=(
+            "Optional L2-normalised encode() vector from "
+            "cough_detector_finetuned.pt, used only for the disease head (trained "
+            "on these features). If omitted, disease probabilities are skipped."
         ),
     )
     subject_id: str = Field(

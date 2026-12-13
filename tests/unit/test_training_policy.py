@@ -118,7 +118,7 @@ def test_trainers_select_and_stop_on_monitor(
         kind, monitor, tmp_path, monkeypatch
     )
     trainer.train()
-    saved = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
     assert saved["epoch"] == best_epoch
     assert saved["extra"]["monitor"] == monitor
     assert saved["extra"]["monitored_value"] == pytest.approx(best_value)

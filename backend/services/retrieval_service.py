@@ -27,8 +27,11 @@ _engine: TurboVecSearchEngine | None = None
 _lock = threading.Lock()
 
 # Default paths (relative to project root)
-DEFAULT_INDEX_PATH = Path("retrieval/vector_store/cough_embeddings.tq")
-DEFAULT_METADATA_PATH = Path("retrieval/vector_store/index_metadata.csv")
+# Resolved from this file, not the working directory, so retrieval works
+# wherever the app or API is started from.
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_INDEX_PATH = _PROJECT_ROOT / "retrieval/vector_store/cough_embeddings.tq"
+DEFAULT_METADATA_PATH = _PROJECT_ROOT / "retrieval/vector_store/index_metadata.csv"
 
 
 class RetrievalServiceError(Exception):

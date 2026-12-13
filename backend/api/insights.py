@@ -79,7 +79,8 @@ async def generate_insight(request: InsightRequest) -> InsightResponse:
     try:
         insight = insight_service.generate_insight(
             patient_stats=request.patient_stats,
-            patient_embedding=request.patient_embedding,
+            retrieval_embedding=request.retrieval_embedding,
+            backbone_embedding=request.backbone_embedding,
             subject_id=request.subject_id,
             k=request.k,
         )

@@ -112,8 +112,9 @@ checks and a Streamlit server health check after the task commit
 (evaluation/boot_checks.json).
 
 Review follow-up: there was no `.dockerignore`, so `COPY . .` would put `.venv/`,
-training data, notebooks and docs into a locally built image. Added one that keeps
-only what the app reads at runtime. The boot check now also executes both pages
+training data, notebooks and docs into a locally built image. Added one that
+excludes the virtualenv, training data, the 268 MB embedding matrix (the app reads
+the compressed index instead), notebooks, docs and tests. The boot check now also executes both pages
 (see Status). Docker was not run on this laptop, so the image itself is unverified.
 
 ### T02: Slim CPU runtime
@@ -241,7 +242,23 @@ Review follow-up (two problems the first pass missed):
    neighbours. Scores can exceed 1.0 (25% of returned scores). The student chose
    to keep TurboVec and state this: scores are now capped at 1.0, labelled
    "Approximate similarity", and the report caption quotes the measured recall.
-   Mean-centring helps only a little (52% -> 65%), so it was not adopted.
+   Mean-centring (subtract the dataset mean before indexing) raised recall@1
+   from 52% to 65% and top-10 overlap from 37.5% to 47.3% at the same file size
+   (retrieval_geometry.json). It was not adopted because it needs an index rebuild
+   and query-side centring, and the student chose to keep the current index and
+   state the caveat.
+
+Second review: the FastAPI `/insights/generate` endpoint still took one
+`patient_embedding` and sent it to both TurboVec and the disease head. It now takes
+`retrieval_embedding` (best.pt) and `backbone_embedding` (finetuned) separately.
+The page's report assembly moved to `frontend/report.py`, so
+tests/unit/test_report_wiring.py can check that each consumer gets the right
+vector, for both the page and the API. Before this, swapping the two would have
+passed every test, since both are 512-D unit vectors. The index, metadata,
+retrieval config, Transformer and disease checkpoint paths were relative to the
+working directory, so starting the app from another folder silently disabled
+retrieval. They now resolve from the code's location, and the AppTest boot
+check (which runs in a temporary folder) now really loads the index.
 
 Also: the module docstrings still described trajectory boosting; they now say
 ranking is by similarity only. tests/unit/test_retrieval_engine.py checks the
@@ -290,6 +307,8 @@ message. ffmpeg now reads a temporary file (deleted afterwards) and its own erro
 is passed on. New tests encode WebM/Opus and M4A/AAC with ffmpeg, confirm
 soundfile alone cannot read them, and check that a 16 kHz mono waveform comes out.
 They also cover a missing ffmpeg and bytes that are not audio.
+Second review: the uploader did not accept `.m4a`, so the M4A fix could not be
+reached from the app. It now accepts M4A, and the label lists WEBM and M4A.
 
 ### T11: One imbalance correction at a time (code fixed, retrain pending)
 
@@ -346,7 +365,8 @@ Review follow-up:
   numbers called the loader without `augment_splits`, and would have overwritten
   finetune_eval.json again with the same mistake. Its eval cell now requests the
   augmented test split, writes to evaluation/finetune_eval_rerun.json instead,
-  and a markdown cell explains the correction.
+  and a markdown cell explains the correction. The final copy/download cells now
+  export that new file rather than the old one.
 - **The mic simulation itself is flawed (documented, not fixed, by the student's
   decision).** Mel values are in dB (-80..0), so the "bandpass" step, which
   multiplies by 0.1-1.0, makes the edge bands louder instead of quieter. The

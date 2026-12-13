@@ -68,7 +68,8 @@ class RATMPipeline:
         """
         Args:
             transformer_checkpoint: path to temporal_transformer_best.pt.
-                If None, uses default from configs/inference.yaml.
+                If None, uses models/checkpoints/temporal_transformer_best.pt
+                (resolved from the project root, not the working directory).
             use_retrieval: whether to query TurboVec for similar cases.
                 Set to False for environments without the index.
         """
@@ -80,7 +81,10 @@ class RATMPipeline:
 
         # Resolve checkpoint path
         if transformer_checkpoint is None:
-            transformer_checkpoint = "models/checkpoints/temporal_transformer_best.pt"
+            transformer_checkpoint = (
+                Path(__file__).resolve().parents[1]
+                / "models/checkpoints/temporal_transformer_best.pt"
+            )
         self._transformer_checkpoint = Path(transformer_checkpoint)
 
     def _get_device(self) -> torch.device:

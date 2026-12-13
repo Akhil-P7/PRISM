@@ -34,6 +34,9 @@ from loguru import logger
 from retrieval.memory_builder.memory_builder import SimilarCaseRef
 from retrieval.vector_store.search import PatientMatch, TurboVecSearchEngine
 
+# Resolved from this file, not the working directory.
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "configs/retrieval.yaml"
+
 # ──────────────────────────────────────────────────────────────────
 # Data classes
 # ──────────────────────────────────────────────────────────────────
@@ -64,7 +67,7 @@ class RetrievalEngine:
     def __init__(
         self,
         search_engine: TurboVecSearchEngine | None = None,
-        config_path: str | Path = "configs/retrieval.yaml",
+        config_path: str | Path = DEFAULT_CONFIG_PATH,
     ) -> None:
         """
         Args:

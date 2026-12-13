@@ -58,7 +58,12 @@ def get_pipeline(use_retrieval: bool = True) -> RATMPipeline:
 _disease_classifier: DiseaseClassifierHead | None = None
 _classifier_lock = threading.Lock()
 
-_DISEASE_CKPT_PATH = os.path.join("models", "checkpoints", "disease_classifier_v1.pt")
+_DISEASE_CKPT_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "models",
+    "checkpoints",
+    "disease_classifier_v1.pt",
+)
 
 
 def _get_disease_classifier() -> DiseaseClassifierHead | None:
@@ -145,7 +150,8 @@ FEATURE_COLUMNS = [
 
 def generate_insight(
     patient_stats: list[dict[str, float]],
-    patient_embedding: list[float] | None = None,
+    retrieval_embedding: list[float] | None = None,
+    backbone_embedding: list[float] | None = None,
     subject_id: str = "unknown",
     k: int = 5,
 ) -> ClinicalInsight:
@@ -154,7 +160,10 @@ def generate_insight(
 
     Args:
         patient_stats: list of daily stat dicts (one per day).
-        patient_embedding: optional 512-dim embedding for retrieval.
+        retrieval_embedding: optional encode() vector of cough_detector_best.pt
+            (the index checkpoint), used only for TurboVec retrieval.
+        backbone_embedding: optional encode() vector of
+            cough_detector_finetuned.pt, used only for the disease head.
         subject_id: patient identifier.
         k: number of similar cases to retrieve.
 
@@ -175,10 +184,9 @@ def generate_insight(
                 f"Required: {FEATURE_COLUMNS}"
             )
 
-        # Convert embedding
         embedding = None
-        if patient_embedding is not None:
-            embedding = np.array(patient_embedding, dtype=np.float32)
+        if retrieval_embedding is not None:
+            embedding = np.array(retrieval_embedding, dtype=np.float32)
 
         insight = pipeline.generate_insight(
             patient_stats=stats_df,
@@ -187,10 +195,10 @@ def generate_insight(
             k=k,
         )
 
-        # Predict disease probabilities from the embedding
-        if patient_embedding is not None:
+        # The disease head was trained on fine-tuned encode() features only.
+        if backbone_embedding is not None:
             insight.disease_probabilities = _predict_disease_probabilities(
-                patient_embedding
+                backbone_embedding
             )
 
         return insight

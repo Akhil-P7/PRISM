@@ -30,11 +30,8 @@ if _PROJECT_ROOT not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from frontend.inference import (  # noqa: E402
-    audio_to_mel,
-    classify_audio,
-    classify_disease,
-)
+from frontend.inference import audio_to_mel, classify_audio  # noqa: E402
+from frontend.report import build_audio_report  # noqa: E402
 from frontend.resources import (  # noqa: E402
     load_cough_detector,
     load_disease_classifier,
@@ -130,8 +127,8 @@ def main():
     # MODE: File Upload
     with tab_upload:
         uploaded = st.file_uploader(
-            "Upload an audio file (WAV, OGG, FLAC, MP3)",
-            type=["wav", "ogg", "flac", "mp3", "webm"],
+            "Upload an audio file (WAV, OGG, FLAC, MP3, WEBM, M4A)",
+            type=["wav", "ogg", "flac", "mp3", "webm", "m4a"],
             key="file_upload",
         )
         if uploaded is not None:
@@ -272,30 +269,14 @@ def _process_audio(
     ):
         with st.spinner("Running RATM pipeline..."):
             try:
-                pipeline = load_ratm_pipeline()
-                from retrieval.ratm_pipeline import generate_simulated_stats
-
-                insight = pipeline.generate_insight(
-                    patient_stats=generate_simulated_stats(traj_class, patient_id),
-                    # Index space: encode() of cough_detector_best.pt.
-                    patient_embedding=result["retrieval_embedding"],
-                    subject_id=patient_id,
-                    trajectory_source="simulated",
-                )
-                insight_dict = dataclasses.asdict(insight)
-                insight_dict["audio_analysis"] = {
-                    key: result[key]
-                    for key in ("probability", "num_segments", "segment_probs")
-                }
-
-                # Predict disease probabilities using the cached classifier
                 try:
                     classifier = load_disease_classifier()
-                    insight_dict["disease_probabilities"] = classify_disease(
-                        result["backbone_embedding"], classifier
-                    )
                 except Exception as e:
+                    classifier = None
                     st.warning(f"Could not load disease classifier: {e}")
+                insight_dict = build_audio_report(
+                    result, traj_class, patient_id, load_ratm_pipeline(), classifier
+                )
 
                 _render_clinical_report(insight_dict, patient_name=patient_name)
             except Exception as e:

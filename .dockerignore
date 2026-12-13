@@ -18,6 +18,10 @@ datasets/raw
 datasets/processed
 datasets/features
 
+# Embedding matrix used only to build the index and for evaluation (268 MB,
+# gitignored); the app reads the compressed TurboVec index instead.
+models/embeddings/*.npy
+
 # Development material
 notebooks
 docs
