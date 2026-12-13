@@ -1,6 +1,8 @@
 """Audio inference shared by the Streamlit page and tests, without UI side effects."""
 
 import io
+import shutil
+import subprocess
 
 import numpy as np
 import torch
@@ -11,8 +13,49 @@ def audio_to_mel(audio_bytes: bytes, sample_rate: int = 16000) -> tuple:
     import librosa
     import soundfile as sf
 
-    with io.BytesIO(audio_bytes) as buf:
-        waveform, sr = sf.read(buf, dtype="float32")
+    try:
+        waveform, sr = sf.read(io.BytesIO(audio_bytes), dtype="float32")
+    except (RuntimeError, ValueError):
+        try:
+            waveform, sr = librosa.load(
+                io.BytesIO(audio_bytes), sr=sample_rate, mono=True
+            )
+        except (RuntimeError, ValueError, OSError):
+            # librosa cannot use audioread for every in-memory stream. Decode
+            # unsupported container/codec combinations with the image's ffmpeg.
+            ffmpeg = shutil.which("ffmpeg")
+            if ffmpeg is None:
+                raise ValueError(
+                    "Audio decoder unavailable: install ffmpeg for this format"
+                ) from None
+            try:
+                decoded = subprocess.run(
+                    [
+                        ffmpeg,
+                        "-v",
+                        "error",
+                        "-i",
+                        "pipe:0",
+                        "-f",
+                        "f32le",
+                        "-ac",
+                        "1",
+                        "-ar",
+                        str(sample_rate),
+                        "pipe:1",
+                    ],
+                    input=audio_bytes,
+                    capture_output=True,
+                    check=True,
+                    timeout=30,
+                )
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                raise ValueError("Could not decode this audio file") from exc
+            waveform = np.frombuffer(decoded.stdout, dtype="<f4").copy()
+            sr = sample_rate
+
+    if waveform.size == 0 or not np.isfinite(waveform).all():
+        raise ValueError("Audio must contain finite, nonempty samples")
 
     if waveform.ndim > 1:
         waveform = waveform.mean(axis=1)

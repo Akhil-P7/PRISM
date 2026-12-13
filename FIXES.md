@@ -168,3 +168,12 @@ suggested trajectory. Disease/retrieval output is separated from context
 confidence, severity and narrative. Removed unverifiable fallback normalization
 statistics; the tracked synthetic training CSV supplies them.
 Verification: repeatability/different-patient and provenance tests; app health.
+
+### T10: Decode accepted audio formats robustly
+
+Soundfile alone cannot handle every browser recording. Added the requested
+librosa BytesIO fallback and an ffmpeg pipe fallback for formats librosa cannot
+decode from a buffer. Empty/nonfinite audio is rejected clearly. Playback uses
+the upload's MIME type. Files: frontend/inference.py, pages/insights.py and audio
+unit tests. Verification: generated WAV and OGG both classify successfully;
+forced soundfile failure exercises the fallback. Full report checks follow in T17.

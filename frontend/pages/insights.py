@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+import mimetypes
 import os
 import random
 import string
@@ -133,7 +134,12 @@ def main():
             key="file_upload",
         )
         if uploaded is not None:
-            st.audio(uploaded, format="audio/wav")
+            st.audio(
+                uploaded,
+                format=uploaded.type
+                or mimetypes.guess_type(uploaded.name)[0]
+                or "application/octet-stream",
+            )
             _process_audio(
                 uploaded.getvalue(),
                 st.session_state.patient_id,
