@@ -1,0 +1,24 @@
+## git check-ignore -v retrieval/vector_store/search.py
+(exit 1)
+## git lfs ls-files
+4a2bd7ed80 - frontend/assets/hero.png
+d7aed1a513 * models/checkpoints/cough_detector_best.pt
+79fba4c9bc * models/checkpoints/cough_detector_finetuned.pt
+749eb4e806 * models/checkpoints/disease_classifier_v1.pt
+26f655b053 * models/checkpoints/temporal_transformer_best.pt
+b9ff96aef1 * models/embeddings/embeddings_metadata.csv
+be731e3142 * retrieval/vector_store/cough_embeddings.tq
+b9ff96aef1 * retrieval/vector_store/index_metadata.csv
+## grep placeholder numbers in frontend
+(exit 1)
+## import backend.main
+backend ok
+## pytest
+====================== 116 passed, 8 warnings in 36.33s =======================
+## ruff / black / isort (untracked diagrams/ excluded)
+ruff ok
+black ok
+## isort (config skips datasets/; untracked diagrams/ failures filtered)
+isort ok
+## streamlit health + page execution (AppTest, project root removed from sys.path)
+final: health ok; pages ran without errors

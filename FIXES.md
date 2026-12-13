@@ -643,3 +643,15 @@ The internship report was not edited. Make these changes yourself:
 - 3.3, scope-boundaries paragraph ('Two scope boundaries were disclosed...'): add (a) the disease head has no held-out evaluation yet (retrain pending); (b) the microphone-robustness numbers in finetune_eval.json (mic_test, original_on_mic) are invalid, because the test loader never applied the augmentation; (c) retrieval is approximate (recall figures above); (d) dataset and label are confounded: in the test split ICBHI is all non-cough and Coswara all cough, most disease classes come only from ICBHI, and a score that uses only the source-dataset name reaches AUC 0.6152, against 0.8801 for the model (evaluation/per_dataset_eval.json). If you use the older report file, its version of this paragraph mentions evaluating the 'architecturally complete' Disease Classification module; keep that sentence and say evaluation is pending.
 - Skills Learned, 'Handling class imbalance and overfitting through weighted sampling, weighted loss functions, and data augmentation' -> add 'including finding that combining a balanced sampler with pos_weight double-corrects the imbalance'.
 - Anywhere else the report says 'grounded in historical cases', 'historical evidence' or 'clinically similar cases', replace it with 'acoustically similar segments from public datasets'. The index metadata contains no diagnoses or outcomes.
+
+## Final verification (2026-12-13, full output in evaluation/final_verification.txt)
+
+- `git check-ignore -v retrieval/vector_store/search.py`: no output (not ignored).
+- `git lfs ls-files`: the 4 `.pt` checkpoints, `cough_embeddings.tq`, both metadata CSVs, hero image.
+- Placeholder-number grep over `frontend/`: no matches.
+- `import backend.main`: ok.
+- `pytest`: 116 passed, 0 failed (tests needing real model files skip, with a reason, when only LFS pointers exist).
+- ruff, black and isort: clean (the untracked local `diagrams/` folder is excluded; it is not part of the repo).
+- Exact Space command: health endpoint ok, and both pages run under AppTest with the project root removed from `sys.path`.
+- Retrieval sanity: see `retrieval_geometry.json` and `index_provenance.json`. The spec's expectation that every stored segment ranks itself first does not hold for the 4-bit index (52% at rank 1), as explained under T08.
+- Not done here: Docker build (Docker is not installed on this laptop), manual browser check, CI run (nothing pushed to main).
