@@ -1,0 +1,128 @@
+"""Audio inference shared by the Streamlit page and tests, without UI side effects."""
+
+import io
+
+import numpy as np
+import torch
+import torch.nn.functional as functional
+
+
+def audio_to_mel(audio_bytes: bytes, sample_rate: int = 16000) -> tuple:
+    import librosa
+    import soundfile as sf
+
+    with io.BytesIO(audio_bytes) as buf:
+        waveform, sr = sf.read(buf, dtype="float32")
+
+    if waveform.ndim > 1:
+        waveform = waveform.mean(axis=1)
+
+    if sr != sample_rate:
+        waveform = librosa.resample(waveform, orig_sr=sr, target_sr=sample_rate)
+
+    peak = np.abs(waveform).max()
+    if peak > 1e-6:
+        waveform = waveform / peak
+
+    mel = librosa.feature.melspectrogram(
+        y=waveform,
+        sr=sample_rate,
+        n_mels=128,
+        n_fft=2048,
+        hop_length=512,
+        fmin=20,
+        fmax=8000,
+    )
+    log_mel = librosa.power_to_db(mel, ref=np.max)
+
+    return log_mel, waveform, sample_rate
+
+
+def _segment_waveform(
+    waveform: np.ndarray,
+    sample_rate: int = 16000,
+    segment_sec: float = 3.0,
+    overlap_sec: float = 0.5,
+) -> list[np.ndarray]:
+    seg_len = int(segment_sec * sample_rate)
+    hop = int((segment_sec - overlap_sec) * sample_rate)
+    total = len(waveform)
+
+    if total <= seg_len:
+        padded = np.zeros(seg_len, dtype=waveform.dtype)
+        padded[:total] = waveform
+        return [padded]
+
+    segments = []
+    start = 0
+    while start + seg_len <= total:
+        segments.append(waveform[start : start + seg_len])
+        start += hop
+
+    if start < total:
+        tail = np.zeros(seg_len, dtype=waveform.dtype)
+        tail[: total - start] = waveform[start:]
+        segments.append(tail)
+
+    return segments
+
+
+def _mel_from_segment(segment: np.ndarray, sample_rate: int = 16000) -> np.ndarray:
+    import librosa
+
+    mel = librosa.feature.melspectrogram(
+        y=segment,
+        sr=sample_rate,
+        n_mels=128,
+        n_fft=2048,
+        hop_length=512,
+        fmin=20,
+        fmax=8000,
+    )
+    return librosa.power_to_db(mel, ref=np.max)
+
+
+def classify_audio(mel_spec, model, device, waveform=None, sr=16000) -> dict:
+    """Select the highest cough-probability segment and its normalized GAP vector."""
+    mels = (
+        [_mel_from_segment(segment, sr) for segment in _segment_waveform(waveform, sr)]
+        if waveform is not None
+        else [mel_spec]
+    )
+    best_probability = -1.0
+    backbone_embedding = None
+    probabilities = []
+    for mel in mels:
+        tensor = torch.as_tensor(mel, dtype=torch.float32, device=device)[None, None]
+        tensor = (tensor - tensor.mean()) / tensor.std().clamp(min=1e-6)
+        with torch.no_grad():
+            # forward() supplies cough logits. Its fc_embed projection is not the
+            # representation used to train the disease head or build the index.
+            logits, _ = model(tensor)
+            probability = torch.sigmoid(logits).item()
+            probabilities.append(probability)
+            if probability > best_probability:
+                best_probability = probability
+                backbone_embedding = (
+                    functional.normalize(model.encode(tensor), dim=1)[0].cpu().numpy()
+                )
+    return {
+        "is_cough": best_probability > 0.5,
+        "probability": best_probability,
+        "backbone_embedding": backbone_embedding,
+        "num_segments": len(mels),
+        "segment_probs": probabilities,
+    }
+
+
+def classify_disease(backbone_embedding, classifier) -> dict[str, float]:
+    """Use the same L2-normalized encode() features as disease training."""
+    from models.disease_classifier.classifier import DISEASE_CLASSES
+
+    device = next(classifier.parameters(), torch.empty(0)).device
+    tensor = torch.as_tensor(
+        backbone_embedding, dtype=torch.float32, device=device
+    ).unsqueeze(0)
+    with torch.no_grad():
+        probabilities = classifier(tensor).softmax(dim=1)[0].cpu().tolist()
+    return dict(zip(DISEASE_CLASSES, probabilities, strict=True))

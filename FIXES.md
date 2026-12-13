@@ -117,3 +117,12 @@ The broad vector_store/ ignore hid the retrieval package and its artifacts from
 Git. Anchored the rule to /vector_store/ so only the root runtime directory is
 ignored. Verification: git check-ignore returns no match for search.py; startup
 health check passes. The newly visible package and artifacts are committed in T07.
+
+### T05: Match disease training embeddings
+
+The app passed fc_embed projection features to a head trained on normalized GAP
+features. Extracted UI-independent audio inference into frontend/inference.py;
+the selected segment now supplies F.normalize(model.encode(x)) to the disease
+head and exposes backbone_embedding for retrieval. fc_embed is unused here.
+Verification: test_app_inference captures the actual head input and compares it
+to normalized encode() at atol=1e-6; post-commit app health is checked.

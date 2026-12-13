@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-import io
 import os
 import random
 import string
@@ -28,10 +27,14 @@ _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
-import numpy as np  # noqa: E402
 import streamlit as st  # noqa: E402
 import torch  # noqa: E402
 
+from frontend.inference import (  # noqa: E402
+    audio_to_mel,
+    classify_audio,
+    classify_disease,
+)
 from frontend.styles import inject_css, inject_sidebar_nav  # noqa: E402
 
 st.set_page_config(
@@ -118,147 +121,6 @@ def load_disease_classifier():
 
     classifier.eval()
     return classifier
-
-
-def audio_to_mel(audio_bytes: bytes, sample_rate: int = 16000) -> tuple:
-    import librosa
-    import soundfile as sf
-
-    with io.BytesIO(audio_bytes) as buf:
-        waveform, sr = sf.read(buf, dtype="float32")
-
-    if waveform.ndim > 1:
-        waveform = waveform.mean(axis=1)
-
-    if sr != sample_rate:
-        waveform = librosa.resample(waveform, orig_sr=sr, target_sr=sample_rate)
-
-    peak = np.abs(waveform).max()
-    if peak > 1e-6:
-        waveform = waveform / peak
-
-    mel = librosa.feature.melspectrogram(
-        y=waveform,
-        sr=sample_rate,
-        n_mels=128,
-        n_fft=2048,
-        hop_length=512,
-        fmin=20,
-        fmax=8000,
-    )
-    log_mel = librosa.power_to_db(mel, ref=np.max)
-
-    return log_mel, waveform, sample_rate
-
-
-def _segment_waveform(
-    waveform: np.ndarray,
-    sample_rate: int = 16000,
-    segment_sec: float = 3.0,
-    overlap_sec: float = 0.5,
-) -> list[np.ndarray]:
-    seg_len = int(segment_sec * sample_rate)
-    hop = int((segment_sec - overlap_sec) * sample_rate)
-    total = len(waveform)
-
-    if total <= seg_len:
-        padded = np.zeros(seg_len, dtype=waveform.dtype)
-        padded[:total] = waveform
-        return [padded]
-
-    segments = []
-    start = 0
-    while start + seg_len <= total:
-        segments.append(waveform[start : start + seg_len])
-        start += hop
-
-    if start < total:
-        tail = np.zeros(seg_len, dtype=waveform.dtype)
-        tail[: total - start] = waveform[start:]
-        segments.append(tail)
-
-    return segments
-
-
-def _mel_from_segment(segment: np.ndarray, sample_rate: int = 16000) -> np.ndarray:
-    import librosa
-
-    mel = librosa.feature.melspectrogram(
-        y=segment,
-        sr=sample_rate,
-        n_mels=128,
-        n_fft=2048,
-        hop_length=512,
-        fmin=20,
-        fmax=8000,
-    )
-    return librosa.power_to_db(mel, ref=np.max)
-
-
-def classify_audio(
-    mel_spec: np.ndarray, model, device, waveform=None, sr=16000
-) -> dict:
-    if waveform is not None:
-        segments = _segment_waveform(waveform, sample_rate=sr)
-        best_prob = -1.0
-        best_embedding = None
-        segment_probs = []
-
-        for seg in segments:
-            seg_mel = _mel_from_segment(seg, sr)
-            seg_tensor = (
-                torch.tensor(seg_mel, dtype=torch.float32)
-                .unsqueeze(0)
-                .unsqueeze(0)
-                .to(device)
-            )
-
-            # CRITICAL FIX: Normalize exactly like training (Z-score)
-            mean = seg_tensor.mean()
-            std = seg_tensor.std().clamp(min=1e-6)
-            seg_tensor = (seg_tensor - mean) / std
-
-            with torch.no_grad():
-                logits, embeddings = model(seg_tensor)
-                prob = torch.sigmoid(logits).item()
-                segment_probs.append(prob)
-
-                if prob > best_prob:
-                    best_prob = prob
-                    best_embedding = embeddings.squeeze(0).cpu().numpy()
-
-        return {
-            "is_cough": best_prob > 0.5,
-            "probability": best_prob,
-            "embedding": best_embedding,
-            "num_segments": len(segments),
-            "segment_probs": segment_probs,
-        }
-
-    else:
-        tensor_spec = (
-            torch.tensor(mel_spec, dtype=torch.float32)
-            .unsqueeze(0)
-            .unsqueeze(0)
-            .to(device)
-        )
-
-        # Normalize
-        mean = tensor_spec.mean()
-        std = tensor_spec.std().clamp(min=1e-6)
-        tensor_spec = (tensor_spec - mean) / std
-
-        with torch.no_grad():
-            logits, embeddings = model(tensor_spec)
-            prob = torch.sigmoid(logits).item()
-
-        return {
-            "is_cough": prob > 0.5,
-            "probability": prob,
-            "embedding": embeddings.squeeze(0).cpu().numpy(),
-            "num_segments": 1,
-            "segment_probs": [prob],
-        }
 
 
 def generate_patient_id():
@@ -457,21 +319,10 @@ def _process_audio(
 
                 # Predict disease probabilities using the cached classifier
                 try:
-                    from models.disease_classifier.classifier import DISEASE_CLASSES
-
                     classifier = load_disease_classifier()
-                    emb_tensor = torch.tensor(
-                        result["embedding"], dtype=torch.float32
-                    ).unsqueeze(0)
-
-                    with torch.no_grad():
-                        logits = classifier(emb_tensor)
-                        probs = torch.softmax(logits, dim=1).squeeze().tolist()
-
-                    insight_dict["disease_probabilities"] = {
-                        cls: round(p, 4)
-                        for cls, p in zip(DISEASE_CLASSES, probs, strict=False)
-                    }
+                    insight_dict["disease_probabilities"] = classify_disease(
+                        result["backbone_embedding"], classifier
+                    )
                 except Exception as e:
                     st.warning(f"Could not load disease classifier: {e}")
 
