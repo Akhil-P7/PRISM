@@ -96,7 +96,10 @@ class SimilarCaseItem(BaseModel):
     """A similar historical case reference."""
 
     subject_id: str = Field(description="Historical patient ID.")
-    similarity_score: float = Field(description="Relevance score (0-1).")
+    similarity_score: float = Field(
+        description="Approximate cosine similarity from the 4-bit index, capped at "
+        "1.0; not calibrated and not a probability."
+    )
     cough_ratio: float = Field(description="Fraction of segments that are coughs.")
     num_segments: int = Field(description="Number of matching segments.")
 

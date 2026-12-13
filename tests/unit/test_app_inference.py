@@ -177,3 +177,38 @@ def test_missing_ffmpeg_gives_clear_error(tmp_path, monkeypatch):
 def test_undecodable_bytes_report_reason():
     with pytest.raises(ValueError, match="Could not decode this audio file"):
         audio_to_mel(b"this is not audio" * 100)
+
+
+def test_retrieval_embedding_uses_retrieval_model_on_selected_segment():
+    """Queries must be in the index's space (encode() of the index checkpoint)."""
+    torch.manual_seed(1)
+    detector = CoughDetector(pretrained=False).eval()
+    torch.manual_seed(2)
+    index_encoder = CoughDetector(pretrained=False).eval()
+    rng = np.random.default_rng(3)
+    waveform = np.concatenate(
+        [rng.normal(0, 0.05, 40000), rng.normal(0, 0.5, 40000)]
+    ).astype(np.float32)
+    result = classify_audio(
+        None,
+        detector,
+        torch.device("cpu"),
+        waveform=waveform,
+        retrieval_model=index_encoder,
+    )
+    segments = _segment_waveform(waveform, 16000)
+    best = int(np.argmax(result["segment_probs"]))
+    tensor = torch.from_numpy(_mel_from_segment(segments[best], 16000))[None, None]
+    tensor = (tensor - tensor.mean()) / tensor.std().clamp(min=1e-6)
+    with torch.no_grad():
+        expected = functional.normalize(index_encoder.encode(tensor), dim=1)[0]
+    torch.testing.assert_close(
+        torch.from_numpy(result["retrieval_embedding"]), expected, atol=1e-6, rtol=0
+    )
+    assert not np.allclose(result["retrieval_embedding"], result["backbone_embedding"])
+
+
+def test_no_retrieval_model_means_no_retrieval_embedding():
+    mel = np.random.default_rng(0).normal(size=(128, 94)).astype(np.float32)
+    result = classify_audio(mel, CoughDetector(pretrained=False).eval(), "cpu")
+    assert result["retrieval_embedding"] is None

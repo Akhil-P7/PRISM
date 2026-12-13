@@ -1,4 +1,4 @@
-"""PRISM Retrieval — FAISS Vector Store Management
+"""PRISM Retrieval — TurboVec Vector Store
 
 Provides TurboVec-based vector indexing and similarity search
 for cough embedding retrieval.

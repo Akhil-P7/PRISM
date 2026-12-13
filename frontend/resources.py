@@ -34,6 +34,25 @@ def load_cough_detector():
     return model, device
 
 
+# The TurboVec index was built from this checkpoint's encode() features, not from
+# the fine-tuned one (evaluation/index_provenance.json: cosine 1.0 vs 0.95).
+# Retrieval queries must therefore be encoded with it.
+RETRIEVAL_ENCODER = ROOT / "models/checkpoints/cough_detector_best.pt"
+
+
+@st.cache_resource
+def load_retrieval_encoder():
+    from models.cough_detector.model import build_model
+    from models.shared.checkpoint import load_checkpoint
+
+    device = torch.device("cpu")
+    if not usable_file(RETRIEVAL_ENCODER):
+        raise FileNotFoundError("Index encoder checkpoint missing or an LFS pointer")
+    model = build_model(num_classes=1, pretrained=False, device=device)
+    load_checkpoint(RETRIEVAL_ENCODER, model, device=device)
+    return model.eval()
+
+
 @st.cache_resource
 def load_disease_classifier():
     from models.disease_classifier.classifier import (
@@ -74,6 +93,7 @@ def resource_status() -> dict[str, tuple[bool, str]]:
     for name, loader in (
         ("Cough detector", load_cough_detector),
         ("Disease classifier", load_disease_classifier),
+        ("Retrieval encoder (index checkpoint)", load_retrieval_encoder),
         (
             "Temporal Transformer (synthetic training)",
             lambda: load_ratm_pipeline()._get_transformer(),

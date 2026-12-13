@@ -160,8 +160,8 @@ keeps the most cough-like one). A new test feeds a multi-segment waveform and
 checks that the vector equals normalized `encode()` of the highest-probability
 segment, and that another segment would have given a different vector.
 The disease head is now consistent with its training. Retrieval is not yet: the
-TurboVec index was built from `cough_detector_best.pt`, but the app encodes
-queries with `cough_detector_finetuned.pt` (see T08 follow-up).
+TurboVec index was built from `cough_detector_best.pt`, while the app encoded
+queries with `cough_detector_finetuned.pt`; fixed in the T08 follow-up.
 
 ### T06: Traceable metrics and real status
 
@@ -205,6 +205,44 @@ raw similarity scores are shown; empty successful searches stay real searches.
 Removed the unsupported cough-ratio trajectory boost. Failures explicitly use
 illustrative evidence. Verification: pipeline provenance tests and live indexed
 queries (JSON under evaluation/), plus post-commit health.
+
+Review follow-up (two problems the first pass missed):
+
+1. *Query and index came from different models.* The index was built from
+   `encode()` features of `cough_detector_best.pt` (the embedding notebook and
+   `extract_embeddings.py` both use it), but the app encoded queries with
+   `cough_detector_finetuned.pt`. The task description assumed the fine-tuned
+   checkpoint, which is wrong. Evidence (evaluation/index_provenance.json, 32
+   random indexed segments, seed 0): re-encoding with best.pt reproduces the
+   stored vectors (mean cosine 1.0000); finetuned.pt gives 0.949 (min 0.861).
+   Queried with finetuned vectors, a segment found itself in its top 10 only
+   3/32 times even with exact search. Fix (student's choice): the app now loads
+   best.pt as a retrieval-only encoder. `classify_audio` returns
+   `retrieval_embedding` (best.pt) for TurboVec and `backbone_embedding`
+   (finetuned) for the disease head, both from the same selected segment. With
+   best.pt queries the same segments find themselves 31/32 times with exact
+   search and 18/32 with TurboVec. A badge shows whether this encoder loaded.
+   Cost: a second ResNet-18 in memory, and best.pt must stay in the Space.
+2. *The 4-bit index is lossy on this data.* evaluation/retrieval_geometry.json
+   (200 stored rows, seed 1): TurboVec ranks the row itself first 52% of the
+   time (top 10: 63.5%) versus 99% for exact float32 search, and only 37.5% of
+   its top 10 overlap the exact top 10. The embeddings are non-negative and
+   locally very dense (median 512 other rows within cosine 0.99 of a query), and
+   the quantisation error (median 0.0019) is about the size of the gap between
+   neighbours. Scores can exceed 1.0 (25% of returned scores). The student chose
+   to keep TurboVec and state this: scores are now capped at 1.0, labelled
+   "Approximate similarity", and the report caption quotes the measured recall.
+   Mean-centring helps only a little (52% -> 65%), so it was not adopted.
+
+Also: the module docstrings still described trajectory boosting; they now say
+ranking is by similarity only. tests/unit/test_retrieval_engine.py checks the
+threshold filter, that order is unaffected by trajectory, and the 1.0 cap.
+evaluation/verify_retrieval.py now runs the app path with the best.pt encoder on
+two synthetic inputs and the first two COUGHVID recordings (sorted, not picked).
+All four return TurboVec cases. The first recording's top match (similarity
+0.9999) is the subject of index row 0, which is very likely the same recording;
+this can't be confirmed without the ingestion database. "Different inputs give
+different lists" is a weak check given the near-ties, and is described as such.
 
 ### T09: Separate simulated trajectories from audio
 

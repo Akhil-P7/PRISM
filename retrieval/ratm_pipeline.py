@@ -270,7 +270,7 @@ class RATMPipeline:
         # Step 2: Preserve whether evidence is retrieved, illustrative, or absent.
         similar_cases: list[SimilarCaseRef] = []
         source: Literal["turbovec", "illustrative", "none"] = "none"
-        note = "No audio embedding supplied; no acoustic evidence."
+        note = "No retrieval embedding supplied; no acoustic evidence."
         if patient_embedding is not None:
             if self._use_retrieval:
                 try:

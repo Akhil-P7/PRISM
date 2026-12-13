@@ -39,6 +39,7 @@ from frontend.resources import (  # noqa: E402
     load_cough_detector,
     load_disease_classifier,
     load_ratm_pipeline,
+    load_retrieval_encoder,
 )
 from frontend.styles import inject_css, inject_sidebar_nav  # noqa: E402
 
@@ -185,7 +186,19 @@ def _process_audio(
         try:
             mel_spec, waveform, sr = audio_to_mel(audio_bytes)
             model, device = load_cough_detector()
-            result = classify_audio(mel_spec, model, device, waveform=waveform, sr=sr)
+            try:
+                retrieval_model = load_retrieval_encoder()
+            except Exception as exc:
+                retrieval_model = None
+                st.warning(f"Retrieval encoder unavailable, retrieval skipped: {exc}")
+            result = classify_audio(
+                mel_spec,
+                model,
+                device,
+                waveform=waveform,
+                sr=sr,
+                retrieval_model=retrieval_model,
+            )
         except Exception as e:
             st.error(f"Audio processing error: {e}")
             return
@@ -264,7 +277,8 @@ def _process_audio(
 
                 insight = pipeline.generate_insight(
                     patient_stats=generate_simulated_stats(traj_class, patient_id),
-                    patient_embedding=result["backbone_embedding"],
+                    # Index space: encode() of cough_detector_best.pt.
+                    patient_embedding=result["retrieval_embedding"],
                     subject_id=patient_id,
                     trajectory_source="simulated",
                 )
@@ -342,11 +356,18 @@ def _render_clinical_report(insight: dict, patient_name: str = ""):
             [
                 {
                     "Subject ID": case["subject_id"],
-                    "Acoustic similarity": case["similarity_score"],
+                    "Approximate similarity": case["similarity_score"],
                 }
                 for case in insight.get("similar_cases", [])
             ],
             hide_index=True,
+        )
+        st.caption(
+            "Approximate cosine similarity from a 4-bit compressed index, capped at "
+            "1.0. Not calibrated and not a probability. The compressed index often "
+            "misses exact nearest neighbours: on 200 stored segments it returned "
+            "the segment itself first 52% of the time, against 99% for exact "
+            "search (evaluation/retrieval_geometry.json)."
         )
     elif insight["evidence_source"] == "illustrative":
         st.warning("Illustrative examples only; no retrieved evidence for this audio.")

@@ -142,8 +142,22 @@ def _mel_from_segment(segment: np.ndarray, sample_rate: int = 16000) -> np.ndarr
     return librosa.power_to_db(mel, ref=np.max)
 
 
-def classify_audio(mel_spec, model, device, waveform=None, sr=16000) -> dict:
-    """Select the highest cough-probability segment and its normalized GAP vector."""
+def classify_audio(
+    mel_spec, model, device, waveform=None, sr=16000, retrieval_model=None
+) -> dict:
+    """Score every segment, keep the most cough-like one, and embed it.
+
+    Two embeddings of the selected segment are returned, because the disease head
+    and the TurboVec index were produced by different checkpoints:
+
+    * ``backbone_embedding``: ``normalize(model.encode(x))`` from the fine-tuned
+      detector (``model``). The disease head was trained on exactly this.
+    * ``retrieval_embedding``: ``normalize(retrieval_model.encode(x))``. The index
+      was built from ``cough_detector_best.pt`` (evaluation/index_provenance.json),
+      so queries must come from that checkpoint. ``None`` if no model is given.
+
+    ``fc_embed`` (the second output of ``model(x)``) is used for neither.
+    """
     mels = (
         [_mel_from_segment(segment, sr) for segment in _segment_waveform(waveform, sr)]
         if waveform is not None
@@ -151,25 +165,35 @@ def classify_audio(mel_spec, model, device, waveform=None, sr=16000) -> dict:
     )
     best_probability = -1.0
     backbone_embedding = None
+    best_tensor = None
     probabilities = []
     for mel in mels:
         tensor = torch.as_tensor(mel, dtype=torch.float32, device=device)[None, None]
         tensor = (tensor - tensor.mean()) / tensor.std().clamp(min=1e-6)
         with torch.no_grad():
-            # forward() supplies cough logits. Its fc_embed projection is not the
-            # representation used to train the disease head or build the index.
+            # forward() supplies the cough logit; its fc_embed output is unused.
             logits, _ = model(tensor)
             probability = torch.sigmoid(logits).item()
             probabilities.append(probability)
             if probability > best_probability:
                 best_probability = probability
+                best_tensor = tensor
                 backbone_embedding = (
                     functional.normalize(model.encode(tensor), dim=1)[0].cpu().numpy()
                 )
+    retrieval_embedding = None
+    if retrieval_model is not None and best_tensor is not None:
+        with torch.no_grad():
+            retrieval_embedding = (
+                functional.normalize(retrieval_model.encode(best_tensor), dim=1)[0]
+                .cpu()
+                .numpy()
+            )
     return {
         "is_cough": best_probability > 0.5,
         "probability": best_probability,
         "backbone_embedding": backbone_embedding,
+        "retrieval_embedding": retrieval_embedding,
         "num_segments": len(mels),
         "segment_probs": probabilities,
     }

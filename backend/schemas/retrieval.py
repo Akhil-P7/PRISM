@@ -51,7 +51,8 @@ class SegmentResult(BaseModel):
     recording_id: str = Field(description="Source recording ID.")
     is_cough: bool = Field(description="Whether this segment is a cough.")
     similarity_score: float = Field(
-        description="Cosine similarity score (0–1, higher = more similar)."
+        description="Approximate cosine similarity from the 4-bit quantised index "
+        "(higher = more similar; can slightly exceed 1.0; not a probability)."
     )
 
 

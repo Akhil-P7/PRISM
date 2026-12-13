@@ -1,12 +1,14 @@
 """
 PRISM Retrieval — Multi-Signal Retrieval Engine
 
-Orchestrates retrieval by combining:
-  1. TurboVec embedding similarity (acoustic fingerprint matching)
-  2. Trajectory-aware boosting (prefer cases with matching trajectory class)
+Queries the TurboVec index (4-bit TurboQuant compression of the encode()
+features of cough_detector_best.pt), groups segment matches by subject, drops
+subjects below ``min_similarity`` and ranks the rest by acoustic similarity only.
 
-The engine sits between the raw TurboVec search (segment-level) and
-the Memory Builder, providing filtered, ranked, and enriched results.
+There is no trajectory-aware boosting: the index has no longitudinal labels, so
+an earlier cough-ratio "trajectory" heuristic was removed. ``predicted_trajectory``
+is accepted for API compatibility and ignored, and ``trajectory_match`` is always
+False. Similarities are approximate (quantised) cosines.
 
 Usage::
 
@@ -42,11 +44,11 @@ class RetrievedCase:
     """A fully enriched similar-case result from multi-signal retrieval."""
 
     subject_id: str
-    embedding_similarity: float  # raw TurboVec cosine similarity
-    relevance_score: float  # final score after boosting
+    embedding_similarity: float  # approximate TurboVec cosine similarity
+    relevance_score: float  # ranking score: similarity capped at 1.0 (no boosting)
     num_matching_segments: int
     cough_ratio: float
-    trajectory_match: bool  # whether this case shares the predicted trajectory
+    trajectory_match: bool  # always False: no longitudinal labels in the index
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -56,9 +58,7 @@ class RetrievedCase:
 
 class RetrievalEngine:
     """
-    Multi-signal retrieval engine.
-
-    Wraps TurboVec search and adds trajectory-aware ranking.
+    Subject-level retrieval over the TurboVec index, ranked by similarity only.
     """
 
     def __init__(
@@ -112,14 +112,14 @@ class RetrievalEngine:
         Find the most relevant historical cases for a patient.
 
         Steps:
-            1. Query TurboVec for top-N similar patients (by embedding)
-            2. Filter by minimum similarity threshold
-            3. Boost cases with matching trajectory class
-            4. Re-rank and return top-k
+            1. Query TurboVec for top-N similar subjects (by embedding)
+            2. Drop subjects below the minimum similarity threshold
+            3. Sort by similarity and return top-k
 
         Args:
-            query_embedding: 512-dim L2-normalised embedding vector.
-            predicted_trajectory: predicted trajectory class (0-3) for boosting.
+            query_embedding: 512-dim L2-normalised encode() vector from the
+                checkpoint that built the index (cough_detector_best.pt).
+            predicted_trajectory: ignored; kept for API compatibility.
             k: number of final results (default from config).
             min_similarity: minimum similarity threshold (default from config).
 
@@ -139,7 +139,7 @@ class RetrievalEngine:
             k=fetch_k,
         )
 
-        # Step 2 & 3: Filter + boost + convert
+        # Step 2: filter and convert
         results: list[RetrievedCase] = []
         for pm in raw_patients:
             if pm.best_similarity < min_sim:
@@ -163,7 +163,7 @@ class RetrievalEngine:
                 )
             )
 
-        # Step 4: Sort by relevance and take top-k
+        # Step 3: sort by similarity and take top-k
         results.sort(key=lambda r: r.relevance_score, reverse=True)
         final = results[:k]
 
@@ -180,7 +180,8 @@ class RetrievalEngine:
         return [
             SimilarCaseRef(
                 subject_id=c.subject_id,
-                similarity_score=c.embedding_similarity,
+                # Quantisation can push scores slightly above 1.0.
+                similarity_score=float(np.clip(c.embedding_similarity, -1.0, 1.0)),
                 cough_ratio=c.cough_ratio,
                 num_segments=c.num_matching_segments,
             )

@@ -1,0 +1,596 @@
+{
+  "config": {
+    "seed_pairs": 0,
+    "seed_queries": 1,
+    "seed_perturb": 2,
+    "n_random_pairs": 20000,
+    "n_queries": 200,
+    "k": 10,
+    "n_perturb_queries": 50
+  },
+  "alignment": {
+    "matrix_rows": 131155,
+    "dim": 512,
+    "emb_meta_rows": 131155,
+    "idx_meta_rows": 131155,
+    "emb_meta_equals_idx_meta": true,
+    "embedding_idx_is_arange": true,
+    "manifest_nonsilent_rows": 131470,
+    "mel_path_found_in_manifest": 131155,
+    "is_cough_consistent_with_manifest": 1.0,
+    "positional_match_with_current_nonsilent_manifest": false,
+    "index_len": 131155,
+    "index_dim": 512,
+    "index_bit_width": 4
+  },
+  "dataset_counts": {
+    "COUGHVID": 116933,
+    "ICBHI": 7934,
+    "Coswara": 6288
+  },
+  "cough_rate_by_dataset": {
+    "COUGHVID": 0.6711108070433496,
+    "Coswara": 1.0,
+    "ICBHI": 0.0
+  },
+  "1_sign_and_norms": {
+    "frac_nonnegative": 1.0,
+    "frac_exact_zero": 0.36359896508425144,
+    "frac_negative": 0.0,
+    "min_entry": 0.0,
+    "row_norm": {
+      "mean": 0.9999999831963574,
+      "std": 3.2738186636888485e-08,
+      "min": 0.9999998211860657,
+      "max": 1.0000001192092896,
+      "p1": 0.9999998807907104,
+      "p5": 0.9999999403953552,
+      "p50": 1.0,
+      "p95": 1.0,
+      "p99": 1.0000001192092896
+    },
+    "rows_with_norm_within_1e-4_of_1": 1.0,
+    "per_dim_mean_of_rows": {
+      "mean": 0.0215740614276001,
+      "std": 0.023122655702757646,
+      "min": 0.0028503602370619774,
+      "max": 0.0976683497428894,
+      "p1": 0.003081931557971984,
+      "p5": 0.003479286644142121,
+      "p50": 0.01099107088521123,
+      "p95": 0.07160197310149669,
+      "p99": 0.08960257217288016
+    },
+    "dims_never_active": 0,
+    "norm_of_mean_vector": 0.7155765891075134,
+    "cos_rows_to_mean_direction": {
+      "mean": 0.7155845875327583,
+      "std": 0.11637940924588074,
+      "min": 0.2834159731864929,
+      "max": 0.9606107473373413,
+      "p1": 0.33920826256275177,
+      "p5": 0.3659669727087021,
+      "p50": 0.727954626083374,
+      "p95": 0.8925811171531677,
+      "p99": 0.9259465825557709
+    },
+    "rows_in_exact_duplicate_groups": 3706
+  },
+  "2_random_pair_cosine_uncentred": {
+    "mean": 0.514959274168685,
+    "std": 0.36046542343195775,
+    "min": 0.017602339386940002,
+    "max": 1.0,
+    "p1": 0.027093363516032695,
+    "p5": 0.0398729283362627,
+    "p50": 0.4898768216371536,
+    "p95": 0.9879207015037537,
+    "p99": 0.9972030520439147,
+    "n": 20000
+  },
+  "random_pair_label_agreement_chance": {
+    "same_subject": 0.00015,
+    "same_recording": 5e-05,
+    "same_is_cough": 0.5443,
+    "same_dataset": 0.8044
+  },
+  "4_turbovec_vs_exact": {
+    "own_segment_recall@1": 0.52,
+    "own_segment_recall@5": 0.605,
+    "own_segment_recall@10": 0.635,
+    "exact_own_segment_recall@1": 0.99,
+    "exact_own_segment_recall@10": 0.99,
+    "overlap_turbovec_top10_with_exact_top10": 0.375,
+    "overlap_turbovec_top5_with_exact_top5": 0.35800000000000004,
+    "abs_err_approx_minus_exact_sim": {
+      "mean": 0.002346664160490036,
+      "std": 0.001883106795521641,
+      "min": 2.2649765014648438e-06,
+      "max": 0.014943301677703857,
+      "p1": 4.250705242156984e-05,
+      "p5": 0.00017470121383666992,
+      "p50": 0.0018909275531768799,
+      "p95": 0.006193876266479491,
+      "p99": 0.007813088297843933
+    },
+    "signed_err_approx_minus_exact_sim": {
+      "mean": 0.0016649644672870635,
+      "std": 0.0025061558626988255,
+      "min": -0.009396731853485107,
+      "max": 0.014943301677703857,
+      "p1": -0.0036064600944519043,
+      "p5": -0.002036908268928528,
+      "p50": 0.0015609562397003174,
+      "p95": 0.0060826420783996575,
+      "p99": 0.007692645788192749
+    },
+    "turbovec_reported_scores_gt_1_frac": 0.25,
+    "turbovec_top1_score": {
+      "mean": 1.0000598639249803,
+      "std": 0.0023432468729772038,
+      "min": 0.9928569197654724,
+      "max": 1.0055780410766602,
+      "p1": 0.9946731662750244,
+      "p5": 0.9965680003166199,
+      "p50": 0.9999191164970398,
+      "p95": 1.0046747505664826,
+      "p99": 1.0053596675395966
+    },
+    "exact_sim_of_turbovec_top1": {
+      "mean": 0.9989634892344474,
+      "std": 0.0014749372234341518,
+      "min": 0.9941540956497192,
+      "max": 1.0000003576278687,
+      "p1": 0.9944247716665268,
+      "p5": 0.9958992153406143,
+      "p50": 0.9999998807907104,
+      "p95": 1.000000238418579,
+      "p99": 1.000000238418579
+    },
+    "search_latency_ms": {
+      "mean": 28.272796500059485,
+      "std": 122.7991795463649,
+      "min": 14.809199994488154,
+      "max": 1760.130599999684,
+      "p50": 19.19024999733665,
+      "p95": 23.987725001643412
+    },
+    "turbovec_label_agreement": {
+      "nb2_10_same_recording": 0.0033333333333333335,
+      "nb2_10_same_subject": 0.006666666666666667,
+      "nb2_10_same_is_cough": 0.7766666666666666,
+      "nb2_10_same_dataset": 0.9233333333333333,
+      "nb2_10_same_is_cough_coughvid_queries_only": 0.7564102564102564,
+      "nb2_10_neighbour_is_coughvid_given_coughvid_query": 0.9487179487179487,
+      "nb2_10_same_dataset_COUGHVID_queries(n=182)": 0.9487179487179487,
+      "nb2_10_same_dataset_Coswara_queries(n=7)": 0.14285714285714285,
+      "nb2_10_same_dataset_ICBHI_queries(n=11)": 1.0
+    }
+  },
+  "3_exact_search_uncentred": {
+    "own_rank": {
+      "mean": 17.27,
+      "std": 161.88445601724712,
+      "min": 1.0,
+      "max": 1628.0,
+      "p50": 1.0,
+      "p95": 1.0,
+      "p99": 17.269999999985203,
+      "frac_rank1": 0.99
+    },
+    "top1_sim": {
+      "mean": 1.0000000298023224,
+      "std": 1.3863686739937076e-07,
+      "min": 0.9999997615814209,
+      "max": 1.0000004768371582,
+      "p1": 0.9999997615814209,
+      "p5": 0.9999998211860657,
+      "p50": 1.0,
+      "p95": 1.000000238418579,
+      "p99": 1.0000003588199615
+    },
+    "gap_self_minus_best_other": {
+      "mean": 0.004409851431846619,
+      "std": 0.00535642430643473,
+      "min": 0.0,
+      "max": 0.027786970138549805,
+      "p1": 0.0,
+      "p5": 2.3120641708374025e-05,
+      "p50": 0.0022556185722351074,
+      "p95": 0.015883699059486382,
+      "p99": 0.024059672355651842
+    },
+    "top10_sim_spread(top1-top10)": {
+      "mean": 0.00665281593799591,
+      "std": 0.008172811123670087,
+      "min": 0.0,
+      "max": 0.04832303524017334,
+      "p1": 0.0,
+      "p5": 3.836154937744141e-05,
+      "p50": 0.0037176012992858887,
+      "p95": 0.020979848504066458,
+      "p99": 0.03962799966335294
+    },
+    "nb2_10_same_recording": 0.013333333333333334,
+    "nb2_10_same_subject": 0.019444444444444445,
+    "nb2_10_same_is_cough": 0.7788888888888889,
+    "nb2_10_same_dataset": 0.9338888888888889,
+    "nb2_10_same_is_cough_coughvid_queries_only": 0.757020757020757,
+    "nb2_10_neighbour_is_coughvid_given_coughvid_query": 0.9542124542124543,
+    "nb2_10_same_dataset_COUGHVID_queries(n=182)": 0.9542124542124543,
+    "nb2_10_same_dataset_Coswara_queries(n=7)": 0.30158730158730157,
+    "nb2_10_same_dataset_ICBHI_queries(n=11)": 1.0,
+    "near_tie_set_size_within_0.00189093_of_best_other": {
+      "mean": 967.35,
+      "std": 1862.708795679024,
+      "min": 1.0,
+      "max": 7851.0,
+      "p5": 1.0,
+      "p50": 21.0,
+      "p95": 5355.2999999999965
+    },
+    "near_tie_set_size_within_0.00619388_of_best_other": {
+      "mean": 3692.9,
+      "std": 5786.942780086909,
+      "min": 1.0,
+      "max": 21449.0,
+      "p5": 4.950000000000001,
+      "p50": 385.0,
+      "p95": 17120.949999999993
+    },
+    "near_tie_set_size_within_0.001_of_best_other": {
+      "mean": 462.485,
+      "std": 1087.2005885645021,
+      "min": 1.0,
+      "max": 5760.0,
+      "p5": 1.0,
+      "p50": 7.0,
+      "p95": 3413.0
+    },
+    "near_tie_set_size_within_0.01_of_best_other": {
+      "mean": 5977.115,
+      "std": 8219.920326972458,
+      "min": 2.0,
+      "max": 26836.0,
+      "p5": 12.950000000000001,
+      "p50": 1364.0,
+      "p95": 23680.949999999993
+    },
+    "note": "neighbour stats exclude the query row; eps values are quantisation-error p50/p95 plus fixed 0.001/0.01"
+  },
+  "5_centred": {
+    "random_pair_cosine": {
+      "mean": 0.006095098746730946,
+      "std": 0.7106039512871326,
+      "min": -0.9344390630722046,
+      "max": 1.0,
+      "p1": -0.9127051705121993,
+      "p5": -0.8905041724443435,
+      "p50": -0.045634759590029716,
+      "p95": 0.9779479682445527,
+      "p99": 0.9953373265266419,
+      "n": 20000
+    },
+    "exact_search": {
+      "own_rank": {
+        "mean": 18.07,
+        "std": 170.0326589217495,
+        "min": 1.0,
+        "max": 1788.0,
+        "p50": 1.0,
+        "p95": 1.0,
+        "p99": 17.269999999985203,
+        "frac_rank1": 0.99
+      },
+      "top1_sim": {
+        "mean": 0.9999999991059303,
+        "std": 1.5741467069195223e-07,
+        "min": 0.9999995231628418,
+        "max": 1.0000004768371582,
+        "p1": 0.9999996423721313,
+        "p5": 0.9999997615814209,
+        "p50": 1.0,
+        "p95": 1.000000238418579,
+        "p99": 1.0000003576278687
+      },
+      "gap_self_minus_best_other": {
+        "mean": 0.011697609424591065,
+        "std": 0.017628838538620458,
+        "min": -2.384185791015625e-07,
+        "max": 0.1127173900604248,
+        "p1": -2.384185791015625e-07,
+        "p5": 2.2429227828979493e-05,
+        "p50": 0.00465238094329834,
+        "p95": 0.047151997685432406,
+        "p99": 0.08814492762088769
+      },
+      "top10_sim_spread(top1-top10)": {
+        "mean": 0.01702124089002609,
+        "std": 0.023903524120157255,
+        "min": 0.0,
+        "max": 0.14285504817962646,
+        "p1": 0.0,
+        "p5": 3.8057565689086914e-05,
+        "p50": 0.008171319961547852,
+        "p95": 0.0695409148931503,
+        "p99": 0.11521523833274835
+      },
+      "nb2_10_same_recording": 0.013333333333333334,
+      "nb2_10_same_subject": 0.019444444444444445,
+      "nb2_10_same_is_cough": 0.7822222222222223,
+      "nb2_10_same_dataset": 0.9316666666666666,
+      "nb2_10_same_is_cough_coughvid_queries_only": 0.7606837606837606,
+      "nb2_10_neighbour_is_coughvid_given_coughvid_query": 0.9517704517704517,
+      "nb2_10_same_dataset_COUGHVID_queries(n=182)": 0.9517704517704517,
+      "nb2_10_same_dataset_Coswara_queries(n=7)": 0.30158730158730157,
+      "nb2_10_same_dataset_ICBHI_queries(n=11)": 1.0,
+      "near_tie_set_size_within_0.001_of_best_other": {
+        "mean": 342.02,
+        "std": 1034.6732042534009,
+        "min": 1.0,
+        "max": 5867.0,
+        "p5": 1.0,
+        "p50": 3.0,
+        "p95": 3413.0
+      },
+      "near_tie_set_size_within_0.01_of_best_other": {
+        "mean": 3392.545,
+        "std": 5568.245045611319,
+        "min": 1.0,
+        "max": 20504.0,
+        "p5": 2.0,
+        "p50": 177.5,
+        "p95": 16395.149999999987
+      }
+    },
+    "overlap_centred_top10_vs_uncentred_top10_exact": 0.9120000000000001
+  },
+  "5_experimental_indexes": {
+    "uncentred_4bit": {
+      "add_seconds": 4.132313399997656,
+      "write_seconds": 0.3264340000023367,
+      "file_bytes": 34104414,
+      "own_recall@1": 0.52,
+      "own_recall@5": 0.605,
+      "own_recall@10": 0.635,
+      "overlap_top10_with_exact_top10": 0.375,
+      "abs_err_approx_minus_exact": {
+        "mean": 0.0023459292948246,
+        "std": 0.0018836578222507137,
+        "min": 1.9073486328125e-06,
+        "max": 0.014943301677703857,
+        "p1": 4.239678382873537e-05,
+        "p5": 0.0001736283302307129,
+        "p50": 0.0018912851810455322,
+        "p95": 0.006194707751274108,
+        "p99": 0.007812739014625548
+      },
+      "label_agreement": {
+        "nb2_10_same_recording": 0.0033333333333333335,
+        "nb2_10_same_subject": 0.006666666666666667,
+        "nb2_10_same_is_cough": 0.7766666666666666,
+        "nb2_10_same_dataset": 0.9233333333333333,
+        "nb2_10_same_is_cough_coughvid_queries_only": 0.7564102564102564,
+        "nb2_10_neighbour_is_coughvid_given_coughvid_query": 0.9487179487179487,
+        "nb2_10_same_dataset_COUGHVID_queries(n=182)": 0.9487179487179487,
+        "nb2_10_same_dataset_Coswara_queries(n=7)": 0.14285714285714285,
+        "nb2_10_same_dataset_ICBHI_queries(n=11)": 1.0
+      }
+    },
+    "centred_4bit": {
+      "add_seconds": 4.075689999997849,
+      "write_seconds": 0.21849439999641618,
+      "file_bytes": 34104414,
+      "own_recall@1": 0.65,
+      "own_recall@5": 0.715,
+      "own_recall@10": 0.72,
+      "overlap_top10_with_exact_top10": 0.473,
+      "abs_err_approx_minus_exact": {
+        "mean": 0.002789669930934906,
+        "std": 0.0018997265611274785,
+        "min": 1.4901161193847656e-06,
+        "max": 0.01087111234664917,
+        "p1": 4.6827793121337897e-05,
+        "p5": 0.00025424063205718993,
+        "p50": 0.002378702163696289,
+        "p95": 0.006441390514373779,
+        "p99": 0.007867392897605895
+      },
+      "label_agreement": {
+        "nb2_10_same_recording": 0.006111111111111111,
+        "nb2_10_same_subject": 0.01,
+        "nb2_10_same_is_cough": 0.7794444444444445,
+        "nb2_10_same_dataset": 0.9272222222222222,
+        "nb2_10_same_is_cough_coughvid_queries_only": 0.7582417582417582,
+        "nb2_10_neighbour_is_coughvid_given_coughvid_query": 0.9536019536019537,
+        "nb2_10_same_dataset_COUGHVID_queries(n=182)": 0.9536019536019537,
+        "nb2_10_same_dataset_Coswara_queries(n=7)": 0.12698412698412698,
+        "nb2_10_same_dataset_ICBHI_queries(n=11)": 1.0
+      }
+    }
+  },
+  "6_t08_claim": {
+    "perturb_cos_0.9999": {
+      "turbovec_identical_top5_subject_list_frac": 0.04,
+      "turbovec_top5_subject_jaccard_mean": 0.279047619047619,
+      "exact_top5_subject_jaccard_mean": 0.8707142857142859
+    },
+    "perturb_cos_0.999": {
+      "turbovec_identical_top5_subject_list_frac": 0.0,
+      "turbovec_top5_subject_jaccard_mean": 0.18333333333333332,
+      "exact_top5_subject_jaccard_mean": 0.7630952380952379
+    },
+    "perturb_cos_0.99": {
+      "turbovec_identical_top5_subject_list_frac": 0.0,
+      "turbovec_top5_subject_jaccard_mean": 0.175,
+      "exact_top5_subject_jaccard_mean": 0.5353968253968254
+    },
+    "same_recording_other_segment": {
+      "n_pairs": 50,
+      "cosine_between_segments": {
+        "mean": 0.6927138271182776,
+        "std": 0.37046744281206495,
+        "min": 0.02942202240228653,
+        "max": 0.999944269657135,
+        "p5": 0.06478096656501293,
+        "p50": 0.93096923828125,
+        "p95": 0.999316731095314
+      },
+      "turbovec_identical_top5_subject_list_frac": 0.0,
+      "turbovec_top5_subject_jaccard_mean": 0.06055555555555556
+    },
+    "turbovec_vs_exact_top5_subject_jaccard_same_query": 0.2503968253968254,
+    "t08_fixtures": {
+      "cosine_tone_vs_noise": 0.1914486289024353,
+      "tone": {
+        "frac_nonnegative": 1.0,
+        "exact_top1_sim": 0.9922793507575989,
+        "exact_top5_sims": [
+          0.9922793507575989,
+          0.9922336339950562,
+          0.9921461939811707,
+          0.9920933842658997,
+          0.9920924305915833
+        ],
+        "rows_within_0.001_of_top1": 110,
+        "rows_within_p95_quant_err_of_top1": 7016,
+        "rows_within_0.01_of_top1": 7315,
+        "turbovec_top5_subjects": [
+          "3a89dc9f-90c9-4324-af30-5e93a47b35fa",
+          "494f0214-9489-4139-a5d7-33c2971def80",
+          "47f11bd5-4b19-46a7-826f-06971e5d0817",
+          "2138d5c9-efbe-47c3-919a-16d6bca94de0",
+          "3ee9099e-2ee7-44d6-8770-48e9a5dea212"
+        ],
+        "exact_top5_subjects": [
+          "5509b013-079c-41f1-bc41-b433fb4e9412",
+          "57f2b111-336a-424b-828e-27746de66fbb",
+          "ca750391-4b2a-4015-b49e-f0069a264006",
+          "17d90b41-144b-440e-900c-a1db2ec96eac",
+          "6870e27c-565a-400a-9013-144fa9fa9088"
+        ],
+        "turbovec_top5_identical_under_cos0.9999_perturb": false,
+        "sim_to_dataset_mean_direction": 0.37396305799484253
+      },
+      "noise": {
+        "frac_nonnegative": 1.0,
+        "exact_top1_sim": 0.9753620028495789,
+        "exact_top5_sims": [
+          0.9753620028495789,
+          0.9752678871154785,
+          0.9752163290977478,
+          0.9751297235488892,
+          0.9749307632446289
+        ],
+        "rows_within_0.001_of_top1": 7,
+        "rows_within_p95_quant_err_of_top1": 3450,
+        "rows_within_0.01_of_top1": 3510,
+        "turbovec_top5_subjects": [
+          "8b60d2fe-6132-44bc-9da2-0f2e2d53d94b",
+          "60a955e2-fa9e-44de-b9a2-46b9084396a9",
+          "1b3d0025-6b48-40b3-b977-879ca54926ad",
+          "ca8dd4f2-98f0-4059-b530-f424de1345f9",
+          "61169f03-f8b5-4c2d-ad36-7e090aaded5c"
+        ],
+        "exact_top5_subjects": [
+          "8b60d2fe-6132-44bc-9da2-0f2e2d53d94b",
+          "60a955e2-fa9e-44de-b9a2-46b9084396a9",
+          "1b3d0025-6b48-40b3-b977-879ca54926ad",
+          "61169f03-f8b5-4c2d-ad36-7e090aaded5c",
+          "068e7f82-b236-43ce-8fd4-f758804297b6"
+        ],
+        "turbovec_top5_identical_under_cos0.9999_perturb": false,
+        "sim_to_dataset_mean_direction": 0.7062501907348633
+      }
+    }
+  },
+  "7_structure_and_mitigations": {
+    "random_pair_cosine_hist_uncentred": {
+      "0.0-0.1": 3336,
+      "0.1-0.2": 2884,
+      "0.2-0.3": 2175,
+      "0.3-0.4": 933,
+      "0.4-0.5": 753,
+      "0.5-0.6": 713,
+      "0.6-0.7": 817,
+      "0.7-0.8": 1142,
+      "0.8-0.9": 2392,
+      "0.9-1.0": 4855
+    },
+    "spherical_2means_seed3": {
+      "cluster_0": {
+        "size": 68115,
+        "is_cough_rate": 0.46725390883065404,
+        "dataset_share": {
+          "COUGHVID": 0.9783,
+          "Coswara": 0.015,
+          "ICBHI": 0.0067
+        },
+        "frac_zero_entries": 0.4743812738567129
+      },
+      "cluster_1": {
+        "size": 63040,
+        "is_cough_rate": 0.8397208121827411,
+        "dataset_share": {
+          "COUGHVID": 0.7978,
+          "ICBHI": 0.1186,
+          "Coswara": 0.0836
+        },
+        "frac_zero_entries": 0.24389818840220495
+      },
+      "cosine_between_centroids": 0.27085623145103455,
+      "frac_random_pairs_same_cluster": 0.50395,
+      "mean_cos_random_pairs_same_cluster": 0.8072568774223328,
+      "mean_cos_random_pairs_diff_cluster": 0.21800658106803894
+    },
+    "rows_with_cos_ge_0.999_per_query": {
+      "mean": 366.42,
+      "std": 1020.6445579142622,
+      "min": 0.0,
+      "max": 5689.0,
+      "p5": 0.0,
+      "p50": 0.0,
+      "p95": 3413.0
+    },
+    "rows_with_cos_ge_0.995_per_query": {
+      "mean": 2551.095,
+      "std": 4587.055836369883,
+      "min": 0.0,
+      "max": 17175.0,
+      "p5": 0.0,
+      "p50": 32.0,
+      "p95": 13449.249999999987
+    },
+    "rows_with_cos_ge_0.99_per_query": {
+      "mean": 5312.885,
+      "std": 8019.687040762564,
+      "min": 0.0,
+      "max": 26248.0,
+      "p5": 0.0,
+      "p50": 512.5,
+      "p95": 23391.39999999999
+    },
+    "exact_bruteforce_latency_ms_in_ram": {
+      "mean": 26.816977999696974,
+      "std": 1.282673248419777,
+      "min": 24.036499999056105,
+      "max": 29.334500002732966,
+      "p50": 26.62199999758741,
+      "p95": 29.17506999874604
+    },
+    "turbovec_fetch50_exact_rerank": {
+      "own_or_exact_duplicate_at_rank1": 0.755,
+      "overlap_top10_with_exact_top10": 0.6084999999999999
+    },
+    "turbovec_fetch100_exact_rerank": {
+      "own_or_exact_duplicate_at_rank1": 0.78,
+      "overlap_top10_with_exact_top10": 0.674
+    },
+    "turbovec_fetch200_exact_rerank": {
+      "own_or_exact_duplicate_at_rank1": 0.805,
+      "overlap_top10_with_exact_top10": 0.7175
+    },
+    "bit_width_8_supported": "ValueError('bit_width must be 2, 3, or 4, got 8')"
+  },
+  "runtime_seconds": 89.48307824134827
+}
