@@ -149,7 +149,7 @@ def main():
         )
 
         demo_trajectory = st.selectbox(
-            "Simulated Trajectory Class",
+            "Simulated 30-day context (selected class)",
             options=[0, 1, 2, 3],
             format_func=lambda x: f"{TRAJECTORY_INFO[x][0]} - {TRAJECTORY_INFO[x][1]}",
             index=2,
@@ -186,7 +186,7 @@ def _process_audio(
 
     # Phase B: Audio Detection Results
     st.divider()
-    st.markdown("#### Acoustic Analysis")
+    st.markdown("#### From your audio: cough detection")
 
     duration = len(waveform) / sr
 
@@ -197,7 +197,7 @@ def _process_audio(
         else:
             st.warning("No Cough Detected", icon="❌")
     with col_det2:
-        st.metric("Detection Confidence", f"{result['probability']:.1%}")
+        st.metric("Cough probability", f"{result['probability']:.1%}")
     with col_det3:
         st.metric(
             "Audio Duration", f"{duration:.1f}s  ({result['num_segments']} segments)"
@@ -232,17 +232,16 @@ def _process_audio(
     st.markdown("<br>", unsafe_allow_html=True)
     st.info(
         "Trajectory analysis requires 30 days of data. "
-        "We'll simulate a 30-day context matching the acoustic profile detected.",
+        "The selected class generates a simulated history independent of your audio. "
+        "The Temporal Transformer was trained only on synthetic data.",
         icon="📅",
     )
 
-    suggested_class = 2 if (result["is_cough"] and result["probability"] > 0.8) else 0
-
     traj_class = st.selectbox(
-        "Simulate trajectory context",
+        "Simulated 30-day context (selected class)",
         options=[0, 1, 2, 3],
         format_func=lambda x: f"{TRAJECTORY_INFO[x][0]} - {TRAJECTORY_INFO[x][1]}",
-        index=suggested_class,
+        index=0,
         key=f"traj_select_{key_suffix}",
     )
 
@@ -261,8 +260,13 @@ def _process_audio(
                     patient_stats=generate_simulated_stats(traj_class, patient_id),
                     patient_embedding=result["backbone_embedding"],
                     subject_id=patient_id,
+                    trajectory_source="simulated",
                 )
                 insight_dict = dataclasses.asdict(insight)
+                insight_dict["audio_analysis"] = {
+                    key: result[key]
+                    for key in ("probability", "num_segments", "segment_probs")
+                }
 
                 # Predict disease probabilities using the cached classifier
                 try:
@@ -288,7 +292,7 @@ def _render_clinical_report(insight: dict, patient_name: str = ""):
         if patient_name
         else insight["patient_id"]
     )
-    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M UTC")
+    timestamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC")
 
     traj_name = str(insight["trajectory_class"])
     severity = insight["overall_severity"]
@@ -332,45 +336,13 @@ def _render_clinical_report(insight: dict, patient_name: str = ""):
     elif insight["evidence_source"] == "illustrative":
         st.warning("Illustrative examples only; no retrieved evidence for this audio.")
 
-    col_t, col_c, col_s = st.columns(3)
-    with col_t:
-        st.metric("Trajectory", traj_name.upper())
-    with col_c:
-        st.metric("Confidence", f"{insight['trajectory_confidence']:.0%}")
-    with col_s:
-        st.metric("Severity", severity.upper())
-
-    # ── Clinical Summary ──
-    st.markdown("#### Clinical Summary")
-    st.markdown(
-        f"""
-        <div style="background-color: var(--prism-bg);
-                    border-left: 4px solid var(--prism-accent);
-                    padding: 1.2rem; border-radius: 4px; line-height: 1.6;">
-            {insight["summary"]}
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown("")
-
-    # ── Observations ──
-    observations = insight.get("observations", [])
-    if observations:
-        st.markdown("#### Observations")
-        for i, obs in enumerate(observations):
-            sev = obs["severity"]
-            cat = obs["category"].replace("_", " ").title()
-            expanded = i == 0 or sev in ("high", "moderate")
-            with st.expander(f"{sev.upper()}  ·  {cat}", expanded=expanded):
-                st.markdown(obs["text"])
-
     # ── Disease Probabilities ──
     probs = insight.get("disease_probabilities")
     if probs:
-        st.markdown("#### Disease Probability Assessment")
-        st.caption("Based on the acoustic signature of the 512-D CNN embedding.")
+        st.markdown("#### From your audio: exploratory disease probabilities")
+        st.caption(
+            "Based on normalized CNN GAP features. This checkpoint has no held-out disease evaluation; scores are exploratory."
+        )
 
         sorted_probs = sorted(probs.items(), key=lambda x: x[1], reverse=True)
 
@@ -394,6 +366,48 @@ def _render_clinical_report(insight: dict, patient_name: str = ""):
                 """,
                 unsafe_allow_html=True,
             )
+
+    st.markdown(
+        "### Simulated 30-day context (selected class)"
+        if insight.get("trajectory_source") == "simulated"
+        else "### Provided longitudinal context"
+    )
+    st.caption(
+        "Temporal Transformer trained only on synthetic data. Its confidence and severity describe this context, not the uploaded audio."
+    )
+    col_t, col_c, col_s = st.columns(3)
+    with col_t:
+        st.metric("Context trajectory", traj_name.upper())
+    with col_c:
+        st.metric("Context model confidence", f"{insight['trajectory_confidence']:.0%}")
+    with col_s:
+        st.metric("Context severity", severity.upper())
+
+    # ── Clinical Summary ──
+    st.markdown("#### Context summary")
+    st.markdown(
+        f"""
+        <div style="background-color: var(--prism-bg);
+                    border-left: 4px solid var(--prism-accent);
+                    padding: 1.2rem; border-radius: 4px; line-height: 1.6;">
+            {insight["summary"]}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("")
+
+    # ── Observations ──
+    observations = insight.get("observations", [])
+    if observations:
+        st.markdown("#### Context observations")
+        for i, obs in enumerate(observations):
+            sev = obs["severity"]
+            cat = obs["category"].replace("_", " ").title()
+            expanded = i == 0 or sev in ("high", "moderate")
+            with st.expander(f"{sev.upper()}  ·  {cat}", expanded=expanded):
+                st.markdown(obs["text"])
 
     st.divider()
 

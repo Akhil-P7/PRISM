@@ -66,3 +66,18 @@ def test_no_embedding_has_no_acoustic_evidence(pipeline):
     result = pipeline.generate_insight(generate_simulated_stats(0, "a"))
     assert result.evidence_source == "none"
     assert not result.similar_cases
+
+
+def test_synthetic_history_is_patient_specific_and_repeatable():
+    first = generate_simulated_stats(2, "patient_a")
+    repeated = generate_simulated_stats(2, "patient_a")
+    other = generate_simulated_stats(2, "patient_b")
+    np.testing.assert_array_equal(first.values, repeated.values)
+    assert not np.array_equal(first.values, other.values)
+
+
+def test_demo_labels_context_and_training_source(pipeline):
+    insight = pipeline.generate_demo_insight(0, "demo")
+    assert insight.trajectory_source == "simulated"
+    assert insight.temporal_training_source == "synthetic"
+    assert insight.summary.startswith("Simulated context:")

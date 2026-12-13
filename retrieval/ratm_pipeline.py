@@ -26,6 +26,7 @@ Usage::
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -189,14 +190,9 @@ class RATMPipeline:
                 ds = TemporalDataset(str(train_csv), normalize=True)
                 self._feature_stats_cache = ds.get_feature_stats()
             else:
-                # Fallback: hardcoded from the training run (seed=42, 500/class)
-                self._feature_stats_cache = {
-                    "cough_count": (8.94, 5.89),
-                    "avg_duration": (0.662, 0.200),
-                    "avg_intensity": (0.508, 0.140),
-                    "night_ratio": (0.325, 0.129),
-                    "inter_cough_interval": (508.9, 378.6),
-                }
+                raise FileNotFoundError(
+                    "Synthetic training CSV is required for temporal normalization statistics"
+                )
         return self._feature_stats_cache
 
     # ──────────────────────────────────────────────────────────────
@@ -242,6 +238,7 @@ class RATMPipeline:
         patient_embedding: np.ndarray | None = None,
         subject_id: str = "unknown",
         k: int = 5,
+        trajectory_source: Literal["simulated", "provided"] = "provided",
     ) -> ClinicalInsight:
         """
         Full RATM pipeline: predict trajectory, retrieve cases,
@@ -297,6 +294,7 @@ class RATMPipeline:
             similar_cases=similar_cases,
             subject_id=subject_id,
             evidence_source=source,
+            trajectory_source=trajectory_source,
         )
         logger.info(f"  Memory built: {len(memory.alerts)} alerts detected")
 
@@ -342,6 +340,7 @@ class RATMPipeline:
             similar_cases=illustrative_cases(),
             subject_id=subject_id,
             evidence_source="illustrative",
+            trajectory_source="simulated",
         )
         insight = generate_insight(memory)
         insight.evidence_note = (
@@ -355,7 +354,10 @@ def generate_simulated_stats(trajectory_class: int, subject_id: str) -> pd.DataF
     from models.temporal_transformer.dataset import FEATURE_COLUMNS
     from models.temporal_transformer.generate_temporal_data import _GENERATORS
 
-    rng = np.random.default_rng(42)
+    seed = int.from_bytes(
+        hashlib.sha256(subject_id.encode("utf-8")).digest()[:8], "big"
+    )
+    rng = np.random.default_rng(seed)
     return pd.DataFrame(_GENERATORS[trajectory_class](rng), columns=FEATURE_COLUMNS)
 
 

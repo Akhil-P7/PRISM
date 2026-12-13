@@ -106,6 +106,8 @@ class InsightResponse(BaseModel):
 
     evidence_source: Literal["turbovec", "illustrative", "none"] = "none"
     evidence_note: str = ""
+    trajectory_source: Literal["simulated", "provided"] = "provided"
+    temporal_training_source: Literal["synthetic"] = "synthetic"
     patient_id: str = Field(description="Patient subject ID.")
     generated_at: str = Field(description="ISO timestamp of generation.")
     trajectory_class: str = Field(description="Predicted trajectory class name.")

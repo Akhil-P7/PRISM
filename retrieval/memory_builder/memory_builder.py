@@ -111,6 +111,7 @@ class PatientMemory:
     similar_cases: list[SimilarCaseRef]
     alerts: list[Alert]
     evidence_source: Literal["turbovec", "illustrative", "none"] = "none"
+    trajectory_source: Literal["simulated", "provided"] = "provided"
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -310,6 +311,7 @@ def build_patient_memory(
     similar_cases: list[SimilarCaseRef] | None = None,
     subject_id: str = "unknown",
     evidence_source: Literal["turbovec", "illustrative", "none"] = "none",
+    trajectory_source: Literal["simulated", "provided"] = "provided",
 ) -> PatientMemory:
     """
     Construct a complete PatientMemory from all data sources.
@@ -335,4 +337,5 @@ def build_patient_memory(
         similar_cases=similar_cases or [],
         alerts=alerts,
         evidence_source=evidence_source,
+        trajectory_source=trajectory_source,
     )

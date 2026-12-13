@@ -51,6 +51,8 @@ def _insight_to_response(insight) -> InsightResponse:
         ],
         evidence_source=insight.evidence_source,
         evidence_note=insight.evidence_note,
+        trajectory_source=insight.trajectory_source,
+        temporal_training_source=insight.temporal_training_source,
         alerts=[],  # populated below if available
         templates_used=insight.templates_used,
         generation_method=insight.generation_method,

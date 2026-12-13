@@ -157,3 +157,14 @@ raw similarity scores are shown; empty successful searches stay real searches.
 Removed the unsupported cough-ratio trajectory boost. Failures explicitly use
 illustrative evidence. Verification: pipeline provenance tests and live indexed
 queries (JSON under evaluation/), plus post-commit health.
+
+### T09: Separate simulated trajectories from audio
+
+The chosen trajectory previously looked like a confident conclusion about the
+clip. UI and JSON now label the generated 30-day context and synthetic-only
+Transformer training. Patient IDs seed histories through SHA-256, so different
+patients vary while repeat runs are reproducible. Audio no longer selects the
+suggested trajectory. Disease/retrieval output is separated from context
+confidence, severity and narrative. Removed unverifiable fallback normalization
+statistics; the tracked synthetic training CSV supplies them.
+Verification: repeatability/different-patient and provenance tests; app health.

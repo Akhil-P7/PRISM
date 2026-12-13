@@ -61,6 +61,8 @@ class ClinicalInsight:
     evidence_source: Literal["turbovec", "illustrative", "none"] = "none"
     similar_cases: list[SimilarCaseRef] = field(default_factory=list)
     evidence_note: str = ""
+    trajectory_source: Literal["simulated", "provided"] = "provided"
+    temporal_training_source: Literal["synthetic"] = "synthetic"
     generation_method: str = "template_v1"
     disease_probabilities: dict[str, float] | None = None
 
@@ -175,6 +177,11 @@ def generate_insight(memory: PatientMemory) -> ClinicalInsight:
             )
             templates_used.append(template_fn.__name__)
 
+    if memory.trajectory_source == "simulated":
+        for observation in observations:
+            if observation.category != "similar_cases":
+                observation.text = "Simulated context: " + observation.text
+
     # Compute overall severity
     overall_severity = _compute_overall_severity(
         observations,
@@ -197,4 +204,5 @@ def generate_insight(memory: PatientMemory) -> ClinicalInsight:
         templates_used=templates_used,
         evidence_source=memory.evidence_source,
         similar_cases=memory.similar_cases,
+        trajectory_source=memory.trajectory_source,
     )
