@@ -1,0 +1,165 @@
+{
+  "task": "T16 checkpoint loading",
+  "torch_version": "2.5.1+cpu",
+  "method": {
+    "loading_check": "For each file in models/checkpoints/: torch_load_checkpoint(path, allow_unsafe_fallback=False) to test weights_only=True alone, then load_checkpoint(path, freshly built model) with a loguru sink capturing WARNING messages; needed_fallback is true iff the fallback warning fired. Checkpoints were opened read-only.",
+    "export_check": "python scripts/export_inference_weights.py models/checkpoints/cough_detector_finetuned.pt models/checkpoints/cough_detector_best.pt --output-dir <scratchpad> --report <scratchpad>/report.json  (exit status 0; re-run after the verify_export change that records weights_only_error)",
+    "strict_load_check": "load_checkpoint(path, freshly built model, allow_unsafe_fallback=False) on the three files load_checkpoint can read; any file weights_only=True rejects would raise. All three loaded."
+  },
+  "loading_check": [
+    {
+      "file": "models/checkpoints/cough_detector_best.pt",
+      "bytes": 136297513,
+      "torch_load_weights_only_true": true,
+      "top_level_keys": [
+        "epoch",
+        "metrics",
+        "model_state_dict",
+        "optimizer_state_dict"
+      ],
+      "load_checkpoint": "ok",
+      "epoch": 4,
+      "needed_fallback": false,
+      "note": "All values are tensors, ints, floats, strings and dicts, which weights_only=True accepts; no numpy scalars or custom objects.",
+      "load_checkpoint_with_allow_unsafe_fallback_false": "ok"
+    },
+    {
+      "file": "models/checkpoints/cough_detector_finetuned.pt",
+      "bytes": 130858098,
+      "torch_load_weights_only_true": true,
+      "top_level_keys": [
+        "epoch",
+        "metrics",
+        "model_state_dict",
+        "optimizer_state_dict"
+      ],
+      "load_checkpoint": "ok",
+      "epoch": 3,
+      "needed_fallback": false,
+      "note": "All values are tensors, ints, floats, strings and dicts, which weights_only=True accepts; no numpy scalars or custom objects.",
+      "load_checkpoint_with_allow_unsafe_fallback_false": "ok"
+    },
+    {
+      "file": "models/checkpoints/temporal_transformer_best.pt",
+      "bytes": 4968059,
+      "torch_load_weights_only_true": true,
+      "top_level_keys": [
+        "epoch",
+        "metrics",
+        "model_state_dict",
+        "optimizer_state_dict"
+      ],
+      "load_checkpoint": "ok",
+      "epoch": 25,
+      "needed_fallback": false,
+      "note": "All values are tensors, ints, floats, strings and dicts, which weights_only=True accepts; no numpy scalars or custom objects.",
+      "load_checkpoint_with_allow_unsafe_fallback_false": "ok"
+    },
+    {
+      "file": "models/checkpoints/disease_classifier_v1.pt",
+      "bytes": 673895,
+      "torch_load_weights_only_true": true,
+      "top_level_keys": "raw state_dict (layer names only)",
+      "load_checkpoint": "error: KeyError: 'model_state_dict'",
+      "needed_fallback": false,
+      "note": "File is a bare state_dict (no 'model_state_dict'/'epoch' keys), so load_checkpoint cannot read it, with either weights_only mode. The app (frontend/resources.py load_disease_classifier) and backend/services/insight_service.py load it with model.load_state_dict(torch.load(..., weights_only=True)), which works."
+    }
+  ],
+  "summary": {
+    "load_with_weights_only_true": [
+      "cough_detector_best.pt",
+      "cough_detector_finetuned.pt",
+      "temporal_transformer_best.pt",
+      "disease_classifier_v1.pt"
+    ],
+    "need_fallback": [],
+    "not_loadable_by_load_checkpoint": [
+      "disease_classifier_v1.pt"
+    ],
+    "load_with_allow_unsafe_fallback_false": [
+      "cough_detector_best.pt",
+      "cough_detector_finetuned.pt",
+      "temporal_transformer_best.pt"
+    ]
+  },
+  "inference_export": [
+    {
+      "source_checkpoint": "models/checkpoints/cough_detector_finetuned.pt",
+      "source_bytes": 130858098,
+      "exported_file": "cough_detector_finetuned_inference.pt",
+      "exported_bytes": 46876521,
+      "size_ratio_source_over_exported": 2.792,
+      "exported_loads_with_weights_only_true": true,
+      "weights_only_error": null,
+      "state_dict_tensors_identical": true,
+      "n_inputs": 10,
+      "seed": 0,
+      "input_shape": [
+        10,
+        1,
+        128,
+        94
+      ],
+      "input_distribution": "uniform in [-80, 0] (log-mel dB range)",
+      "rtol": 1e-05,
+      "atol": 1e-06,
+      "outputs": {
+        "logits": {
+          "allclose": true,
+          "max_abs_diff": 0.0
+        },
+        "embeddings": {
+          "allclose": true,
+          "max_abs_diff": 0.0
+        },
+        "encode_features": {
+          "allclose": true,
+          "max_abs_diff": 0.0
+        }
+      },
+      "all_outputs_allclose": true,
+      "passed": true,
+      "exported_file_location": "scratchpad only (not committed, not under models/)"
+    },
+    {
+      "source_checkpoint": "models/checkpoints/cough_detector_best.pt",
+      "source_bytes": 136297513,
+      "exported_file": "cough_detector_best_inference.pt",
+      "exported_bytes": 46875782,
+      "size_ratio_source_over_exported": 2.908,
+      "exported_loads_with_weights_only_true": true,
+      "weights_only_error": null,
+      "state_dict_tensors_identical": true,
+      "n_inputs": 10,
+      "seed": 0,
+      "input_shape": [
+        10,
+        1,
+        128,
+        94
+      ],
+      "input_distribution": "uniform in [-80, 0] (log-mel dB range)",
+      "rtol": 1e-05,
+      "atol": 1e-06,
+      "outputs": {
+        "logits": {
+          "allclose": true,
+          "max_abs_diff": 0.0
+        },
+        "embeddings": {
+          "allclose": true,
+          "max_abs_diff": 0.0
+        },
+        "encode_features": {
+          "allclose": true,
+          "max_abs_diff": 0.0
+        }
+      },
+      "all_outputs_allclose": true,
+      "passed": true,
+      "exported_file_location": "scratchpad only (not committed, not under models/)"
+    }
+  ],
+  "numpy_version": "1.26.4",
+  "security_note": "load_checkpoint keeps allow_unsafe_fallback=True by default (as the task asked). A malicious file is always rejected by weights_only=True, so with the default it is then unpickled with weights_only=False after a logged warning, and its code runs (tests/unit/test_checkpoint.py::test_default_fallback_still_runs_pickled_code). The risk is reduced and visible, not removed. With allow_unsafe_fallback=False the file is refused and no pickled code runs (test_strict_mode_does_not_run_pickled_code). All three files the app reads through load_checkpoint load with the fallback off."
+}
