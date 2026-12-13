@@ -317,6 +317,14 @@ metadata. Nonfinite monitored values cannot become best. Verification: opposing
 AUC/loss and nonfinite-value unit tests; no training performed. Colab cells 2/3
 in RETRAIN_NOTES.md generate newly selected checkpoints in a separate directory.
 
+Review follow-up: those tests only covered the helper class, so a trainer could
+have gone back to selecting on loss without any test failing. A new test runs the
+real `Trainer` and `FineTuneTrainer` with training stubbed and validation scores
+scripted so that AUC and loss disagree. It checks the saved epoch, the monitor
+name and value in the checkpoint metadata, and that training stops after
+`patience` epochs without improvement. A deliberate break (base trainer
+hard-coded to `val_loss`) makes the test fail, so it really checks the wiring.
+
 ### T13: Actually augment the mic test split
 
 FineTuneDataset only augmented training, so the old mic_test numbers were clean

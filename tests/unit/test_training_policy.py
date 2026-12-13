@@ -44,3 +44,83 @@ def test_loss_monitor_and_nonfinite_values():
     assert not monitor.improved({"loss": float("nan")})
     assert not monitor.improved({"loss": 0.6})
     assert monitor.improved({"loss": 0.4})
+
+
+AUC = [0.80, 0.70, 0.90, 0.85, 0.84, 0.95]
+LOSS = [0.50, 0.40, 0.60, 0.30, 0.20, 0.10]
+
+
+def _scripted_trainer(kind, monitor, tmp_path, monkeypatch):
+    """Real Trainer/FineTuneTrainer with training stubbed and scripted validation."""
+    from models.cough_detector.finetune import FineTuneTrainer
+    from models.cough_detector.model import CoughDetector
+    from models.cough_detector.train import Trainer
+
+    dataset = TensorDataset(torch.zeros(4, 1, 128, 94), torch.tensor([0, 1, 1, 1]))
+    dataset.pos_weight = 1 / 3  # type: ignore[attr-defined]
+    loader = DataLoader(dataset, sampler=WeightedRandomSampler([1.0] * 4, 4))
+    model = CoughDetector(pretrained=False)
+    checkpoint = tmp_path / "best.pt"
+    trainer: Trainer | FineTuneTrainer
+    if kind == "base":
+        trainer = Trainer(
+            model,
+            loader,
+            loader,
+            {
+                "epochs": 6,
+                "early_stopping_patience": 2,
+                "monitor": monitor,
+                "checkpoint_dir": str(tmp_path),
+            },
+            torch.device("cpu"),
+        )
+        trainer.checkpoint_path = checkpoint
+    else:
+        trainer = FineTuneTrainer(
+            model,
+            loader,
+            loader,
+            torch.device("cpu"),
+            epochs=6,
+            freeze_epochs=1,
+            patience=2,
+            checkpoint_path=checkpoint,
+            monitor=monitor,
+        )
+    calls = iter(range(len(AUC)))
+    validated = []
+
+    def scripted_validate():
+        i = next(calls)
+        validated.append(i)
+        return {"loss": LOSS[i], "auc": AUC[i], "f1": 0.5}
+
+    monkeypatch.setattr(
+        trainer, "_train_one_epoch", lambda *args: {"loss": 0.0, "auc": 0.5, "f1": 0.5}
+    )
+    monkeypatch.setattr(trainer, "_validate", scripted_validate)
+    return trainer, checkpoint, validated
+
+
+@pytest.mark.parametrize("kind", ["base", "finetune"])
+@pytest.mark.parametrize(
+    "monitor,best_epoch,best_value,epochs_run",
+    # val_auc: best at epoch 3 (0.90), then 2 epochs without improvement -> stop
+    # after epoch 5, so the better epoch 6 is never reached. val_loss: keeps
+    # improving and picks epoch 6.
+    [("val_auc", 3, 0.90, 5), ("val_loss", 6, 0.10, 6)],
+)
+def test_trainers_select_and_stop_on_monitor(
+    kind, monitor, best_epoch, best_value, epochs_run, tmp_path, monkeypatch
+):
+    trainer, checkpoint, validated = _scripted_trainer(
+        kind, monitor, tmp_path, monkeypatch
+    )
+    trainer.train()
+    saved = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    assert saved["epoch"] == best_epoch
+    assert saved["extra"]["monitor"] == monitor
+    assert saved["extra"]["monitored_value"] == pytest.approx(best_value)
+    assert saved["extra"]["imbalance"] == "sampler"
+    assert len(validated) == epochs_run
