@@ -1,0 +1,20 @@
+2026-12-13 19:19:09.909 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-12-13 19:19:09.920 | INFO     | retrieval.vector_store.search:__init__:96 - Loading TurboVec index from retrieval\vector_store\cough_embeddings.tq...
+2026-12-13 19:19:09.962 | INFO     | retrieval.vector_store.search:__init__:104 - Loading metadata from retrieval\vector_store\index_metadata.csv...
+2026-12-13 19:19:10.313 | SUCCESS  | retrieval.vector_store.search:__init__:108 - Search engine ready: 131155 vectors indexed
+2026-12-13 19:19:11.233 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-12-13 19:19:13.887 | INFO     | models.shared.checkpoint:load_checkpoint:83 - Model loaded from: C:\Users\Dell\Desktop\PRISM\models\checkpoints\cough_detector_finetuned.pt (epoch 3)
+2026-12-13 19:19:13.890 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-12-13 19:19:18.435 | INFO     | retrieval.ratm_pipeline:generate_insight:260 - RATM pipeline started for subject=verification_0
+2026-12-13 19:19:18.663 | INFO     | models.shared.checkpoint:load_checkpoint:83 - Model loaded from: C:\Users\Dell\Desktop\PRISM\models\checkpoints\temporal_transformer_best.pt (epoch 25)
+2026-12-13 19:19:18.664 | INFO     | retrieval.ratm_pipeline:_get_transformer:109 - Loaded Temporal Transformer from C:\Users\Dell\Desktop\PRISM\models\checkpoints\temporal_transformer_best.pt
+2026-12-13 19:19:20.296 | INFO     | retrieval.ratm_pipeline:generate_insight:264 -   Trajectory: Stable (confidence=100.00%)
+2026-12-13 19:19:20.317 | INFO     | retrieval.retrieval_engine.retrieval_engine:retrieve_similar_cases:170 - Retrieval: 10 raw matches -> 10 after filter (min_sim=0.7) -> 5 returned
+2026-12-13 19:19:20.320 | INFO     | retrieval.ratm_pipeline:generate_insight:301 -   Memory built: 1 alerts detected
+2026-12-13 19:19:20.320 | INFO     | retrieval.ratm_pipeline:generate_insight:306 -   Insight generated: severity=low, 4 observations, 4 templates used
+2026-12-13 19:19:20.414 | INFO     | retrieval.ratm_pipeline:generate_insight:260 - RATM pipeline started for subject=verification_1
+2026-12-13 19:19:20.417 | INFO     | retrieval.ratm_pipeline:generate_insight:264 -   Trajectory: Stable (confidence=100.00%)
+2026-12-13 19:19:20.439 | INFO     | retrieval.retrieval_engine.retrieval_engine:retrieve_similar_cases:170 - Retrieval: 10 raw matches -> 10 after filter (min_sim=0.7) -> 5 returned
+2026-12-13 19:19:20.443 | INFO     | retrieval.ratm_pipeline:generate_insight:301 -   Memory built: 1 alerts detected
+2026-12-13 19:19:20.443 | INFO     | retrieval.ratm_pipeline:generate_insight:306 -   Insight generated: severity=low, 4 observations, 4 templates used
+Live audio retrieval verified; measurements saved to evaluation/retrieval_verification.json

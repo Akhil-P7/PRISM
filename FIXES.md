@@ -91,6 +91,15 @@ The index is 34,104,414 bytes and metadata CSV is 18,841,714 bytes. `git ls-file
 
 All new measurements are saved in `evaluation/viva_review_baseline.json`. No model-performance metrics were measured. Baseline tests do not verify the proposed fixes. Final verification has not run.
 
+## Evidence files
+
+`evaluation/T05_tests.txt` ... `T13_tests.txt` are the pytest outputs the first
+agent captured at each task's commit (colour codes stripped). They show the
+tests passing at that point, not today's state; the final run is under Final
+verification. `T08_live_retrieval.txt` is the log of the first live-retrieval run,
+which queried with the wrong checkpoint; it is superseded by
+`retrieval_verification.json` (T08 follow-up).
+
 ## Task log
 
 ### T01: Docker SDK Space

@@ -1,0 +1,29 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.15, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\Users\Dell\Desktop\PRISM
+configfile: pyproject.toml
+plugins: anyio-4.13.0, asyncio-0.24.0, cov-6.3.0
+asyncio: mode=Mode.STRICT, default_loop_scope=None
+collected 5 items
+
+tests\unit\test_app_inference.py .....                                   [100%]
+
+============================== warnings summary ===============================
+tests/unit/test_app_inference.py::test_generated_audio_decodes_and_classifies[WAV]
+  C:\Users\Dell\Desktop\PRISM\.venv\Lib\site-packages\librosa\core\intervals.py:15: DeprecationWarning: path is deprecated. Use files() instead. Refer to https://importlib-resources.readthedocs.io/en/latest/using.html#migrating-from-legacy for migration advice.
+    with resources.path("librosa.core", "intervals.msgpack") as imsgpack:
+
+tests/unit/test_app_inference.py::test_soundfile_failure_uses_librosa
+  C:\Users\Dell\Desktop\PRISM\.venv\Lib\site-packages\audioread\rawread.py:16: DeprecationWarning: 'aifc' is deprecated and slated for removal in Python 3.13
+    import aifc
+
+tests/unit/test_app_inference.py::test_soundfile_failure_uses_librosa
+  C:\Users\Dell\Desktop\PRISM\.venv\Lib\site-packages\audioread\rawread.py:17: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13
+    import audioop
+
+tests/unit/test_app_inference.py::test_soundfile_failure_uses_librosa
+  C:\Users\Dell\Desktop\PRISM\.venv\Lib\site-packages\audioread\rawread.py:19: DeprecationWarning: 'sunau' is deprecated and slated for removal in Python 3.13
+    import sunau
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 5 passed, 4 warnings in 10.72s ========================

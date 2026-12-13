@@ -1,0 +1,12 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.15, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\Users\Dell\Desktop\PRISM
+configfile: pyproject.toml
+plugins: anyio-4.13.0, asyncio-0.24.0, cov-6.3.0
+asyncio: mode=Mode.STRICT, default_loop_scope=None
+collected 19 items
+
+tests\unit\test_ratm_pipeline.py .........                               [ 47%]
+tests\test_retrieval.py ..........                                       [100%]
+
+============================= 19 passed in 5.12s ==============================
