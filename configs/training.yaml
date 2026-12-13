@@ -29,7 +29,10 @@ cough_detector:
   optimizer: "adam"
   loss_function: "binary_cross_entropy"
   monitor: val_auc  # val_auc (maximize) | val_loss (minimize)
-  imbalance: sampler  # sampler | pos_weight | both; sampler always forces loss weight to 1
+  # sampler: balanced batches, loss pos_weight 1.0 | pos_weight: natural batches,
+  # pos_weight = n_neg/n_pos | both: sampler AND pos_weight (the original double
+  # correction; only for reproducing/ablating old checkpoints)
+  imbalance: sampler
   scheduler:
     type: "cosine_annealing"
     T_max: 50

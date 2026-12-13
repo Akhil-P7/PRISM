@@ -291,17 +291,24 @@ is passed on. New tests encode WebM/Opus and M4A/AAC with ffmpeg, confirm
 soundfile alone cannot read them, and check that a 16 kHz mono waveform comes out.
 They also cover a missing ffmpeg and bytes that are not audio.
 
-### T11: One imbalance correction at a time ? code fixed, retrain pending
+### T11: One imbalance correction at a time (code fixed, retrain pending)
 
-The sampler and weighted loss both changed class balance. Added a logged policy
-shared by base and fine-tuning loaders/trainers. Default sampler uses loss weight
-1.0; pos_weight disables resampling. The requested both setting also forces 1.0
-when sampling, with an explicit warning, following the no-double-correction rule.
+The original training used a balanced sampler *and* a loss weight of
+n_neg/n_pos (over all 131,155 indexed segments: 46,392 / 84,763 = 0.547; the
+training split's value is close to this). Because coughs are the majority, that
+weight down-weights coughs again on top of already balanced batches. This is
+consistent with high precision and low recall (finetune_eval.json clean_test:
+0.9325 / 0.6544), though only a retrain can confirm it is the cause. Added a logged policy shared by base and fine-tuning loaders/trainers:
+`sampler` (default) uses loss weight 1.0; `pos_weight` uses the weight without
+resampling; `both` applies both. Review follow-up: the first version made `both`
+a silent alias of `sampler`, so the option did nothing. On the student's
+decision, `both` now really reproduces the original double correction, with a
+warning, so the old setup can be rerun as an ablation against `sampler`.
 Files: configs/training.yaml, cough dataset/train/CLI files, shared/training_policy.py.
 Verification: policy and mismatched-loader tests, without training. Run cells 1/2
 in notebooks/RETRAIN_NOTES.md on Colab; existing checkpoints remain unchanged.
 
-### T12: Select checkpoints using the primary metric ? code fixed, retrain pending
+### T12: Select checkpoints using the primary metric (code fixed, retrain pending)
 
 Training selected lower validation loss even when AUC worsened. Base and
 fine-tuning trainers now share a val_auc/max default monitor (or val_loss/min),

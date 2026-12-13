@@ -9,7 +9,8 @@ from models.shared.training_policy import CheckpointMonitor, loss_pos_weight
 
 @pytest.mark.parametrize(
     "mode,weighted,expected",
-    [("sampler", True, 1.0), ("pos_weight", False, 0.5), ("both", True, 1.0)],
+    # 'both' reproduces the original double correction (sampler + pos_weight).
+    [("sampler", True, 1.0), ("pos_weight", False, 0.5), ("both", True, 0.5)],
 )
 def test_imbalance_policy(mode, weighted, expected):
     dataset = TensorDataset(torch.zeros(3, 1), torch.tensor([0, 1, 1]))

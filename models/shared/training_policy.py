@@ -1,4 +1,14 @@
-"""Explicit imbalance policy shared by base and fine-tuning trainers."""
+"""Explicit imbalance policy shared by base and fine-tuning trainers.
+
+Modes (configs/training.yaml ``cough_detector.imbalance``):
+
+* ``sampler`` (default): WeightedRandomSampler balances batches; loss pos_weight 1.0.
+* ``pos_weight``: natural class frequencies; BCE pos_weight = n_neg / n_pos.
+* ``both``: sampler AND pos_weight = n_neg / n_pos. This is the original training
+  setup that corrected the imbalance twice (with more coughs than non-coughs,
+  n_neg / n_pos < 1 down-weights coughs on top of balanced batches). It is kept
+  only to reproduce or ablate the old checkpoints, and logs a warning.
+"""
 
 import math
 
@@ -19,17 +29,17 @@ def loss_pos_weight(loader, mode: str) -> float:
     actual_sampler = isinstance(loader.sampler, WeightedRandomSampler)
     if expected_sampler != actual_sampler:
         raise ValueError("Imbalance mode does not match the training loader sampler")
-    # Sampling takes precedence, even for the 'both' compatibility setting:
-    # never apply class weighting on top of balanced resampling.
-    weight = (
-        1.0 if actual_sampler else float(getattr(loader.dataset, "pos_weight", 1.0))
-    )
+    dataset_weight = float(getattr(loader.dataset, "pos_weight", 1.0))
+    # 'sampler' never adds loss weighting on top of balanced batches.
+    weight = 1.0 if mode == "sampler" else dataset_weight
     logger.info(
         f"Imbalance mode={mode}; weighted_sampler={actual_sampler}; pos_weight={weight}"
     )
     if mode == "both":
         logger.warning(
-            "Both requested: sampler takes precedence; pos_weight forced to 1.0"
+            "Imbalance mode 'both' applies the sampler AND pos_weight="
+            f"{weight:.3f}: the original double correction, for reproducing or "
+            "ablating old checkpoints only."
         )
     return weight
 

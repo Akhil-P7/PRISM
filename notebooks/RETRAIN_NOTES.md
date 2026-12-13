@@ -51,10 +51,16 @@ import json
 ```
 
 `sampler` is the default. It forces loss pos_weight to 1.0. `pos_weight` disables
-the sampler. For the requested `both` compatibility setting, sampling still takes
-precedence and logs that the loss weight is 1.0, preventing double correction.
-Do not substitute these weights into the app until evaluation is complete;
-rebuild the embedding index and disease head if the backbone changes.
+the sampler and weights the loss by n_neg/n_pos. `both` applies the sampler AND
+pos_weight, which is the original double correction; use it only to reproduce
+the old checkpoint as an ablation (`cfg['imbalance'] = 'both'`), never as the fix.
+Do not substitute these weights into the app until evaluation is complete. The
+app uses two checkpoints: the TurboVec index and the retrieval encoder are
+`cough_detector_best.pt`, and the disease head was trained on
+`cough_detector_finetuned.pt`. If you adopt a new base model, re-extract the
+embeddings, rebuild the index and update `RETRIEVAL_ENCODER` in
+frontend/resources.py together. If you adopt a new fine-tuned model, retrain the
+disease head.
 
 ## Cell 3: fine-tune with the same corrected policy (T11/T12)
 
