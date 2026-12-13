@@ -1,14 +1,47 @@
-name: Sync to Hugging Face Hub
+name: Checks and sync to Hugging Face Hub
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 jobs:
-  sync-to-hub:
+  checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+        with:
+          lfs: true  # checkpoints and index, so model-dependent tests run
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-space.txt
+
+      - name: System audio libraries (same as the Space image)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libsndfile1
+
+      - name: Install dependencies
+        # Linters pinned to the versions in pyproject.toml / .pre-commit-config.yaml so
+        # CI and local formatting agree (newer black reformats differently).
+        run: pip install -r requirements-space.txt pytest==8.4.2 ruff==0.8.6 black==24.10.0 isort==5.13.2
+
+      - name: Lint and format
+        run: |
+          ruff check .
+          black --check .
+          isort --check-only --settings-path pyproject.toml .
+
+      - name: Tests
+        run: pytest -q
+
+  sync-to-hub:
+    needs: checks
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           lfs: true

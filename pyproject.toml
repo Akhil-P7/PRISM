@@ -99,6 +99,9 @@ include = '\.pyi?$'
 
 [tool.isort]
 profile = "black"
+# datasets/ holds 100k+ gitignored feature files (only an empty __init__.py is
+# tracked); walking it made `isort .` take over 10 minutes.
+extend_skip = ["datasets"]
 line_length = 88
 known_first_party = ["backend", "models", "retrieval", "pipelines", "database", "evaluation"]
 sections = ["FUTURE", "STDLIB", "THIRDPARTY", "FIRSTPARTY", "LOCALFOLDER"]
